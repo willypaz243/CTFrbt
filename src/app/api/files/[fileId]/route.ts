@@ -39,6 +39,13 @@ export async function GET(
 
   const isAdmin = session.user.isAdmin === true;
 
+  if (!isAdmin && file.visibility === "BUILD") {
+    return NextResponse.json(
+      { error: "File is not available" },
+      { status: 403 },
+    );
+  }
+
   // Enforce challenge lock state (admin exempt)
   if (!isAdmin) {
     const unlocked = await isChallengeUnlockedForTeam(

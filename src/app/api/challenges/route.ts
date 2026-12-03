@@ -72,6 +72,7 @@ export async function GET() {
           where: { isActive: true },
           include: {
             files: {
+              where: { visibility: "ATTACHMENT" },
               select: { id: true, name: true, size: true },
             },
             hints: {

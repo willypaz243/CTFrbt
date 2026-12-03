@@ -4,6 +4,7 @@ import {
   MAX_TOTAL_UPLOAD_BYTES,
   MAX_UPLOAD_BYTES,
   checkUploadLimits,
+  parseFileVisibility,
   sanitizeUploadName,
   storedFileName,
 } from "@/lib/uploads";
@@ -62,5 +63,26 @@ describe("checkUploadLimits", () => {
 
   it("accepts a batch within the limits", () => {
     expect(checkUploadLimits([{ size: 10 }, { size: 20 }], 1, 100)).toBeNull();
+  });
+});
+
+describe("parseFileVisibility", () => {
+  it("defaults to ATTACHMENT when the field is absent or empty", () => {
+    expect(parseFileVisibility(null)).toBe("ATTACHMENT");
+    expect(parseFileVisibility("")).toBe("ATTACHMENT");
+  });
+
+  it("maps the known purposes", () => {
+    expect(parseFileVisibility("ATTACHMENT")).toBe("ATTACHMENT");
+    expect(parseFileVisibility("BUILD")).toBe("BUILD");
+  });
+
+  it("normalizes case and surrounding spaces", () => {
+    expect(parseFileVisibility(" build ")).toBe("BUILD");
+  });
+
+  it("returns null for an unknown purpose", () => {
+    expect(parseFileVisibility("SECRET")).toBeNull();
+    expect(parseFileVisibility("flag")).toBeNull();
   });
 });

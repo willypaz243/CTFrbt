@@ -28,8 +28,12 @@ const fileParams = (id: string, fileId: string) => ({
   params: Promise.resolve({ id, fileId }),
 });
 
-function uploadRequest(files: Array<{ name: string; content: string }>) {
+function uploadRequest(
+  files: Array<{ name: string; content: string }>,
+  purpose?: string,
+) {
   const fd = new FormData();
+  if (purpose !== undefined) fd.append("purpose", purpose);
   for (const file of files) {
     fd.append("file", new Blob([file.content]), file.name);
   }
@@ -226,7 +230,7 @@ describe("admin challenge files", () => {
     cleanupDirs.push(uploadDirFor(challenge.id));
 
     await POST(
-      uploadRequest([{ name: "data.bin", content: "xyz" }]),
+      uploadRequest([{ name: "data.bin", content: "xyz" }], "BUILD"),
       params(challenge.id),
     );
 
@@ -307,6 +311,7 @@ describe("admin challenge files", () => {
         path: `uploads/${challenge.id}/ghost.bin`,
         size: 1,
         challengeId: challenge.id,
+        visibility: "BUILD",
       },
     });
 

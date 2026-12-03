@@ -56,14 +56,15 @@ flowchart TD
 
 The validator enforces, at save time:
 
-| Rule                                           | Why                                                                   |
-| ---------------------------------------------- | --------------------------------------------------------------------- |
-| Must contain `FROM`                            | it is an image definition                                             |
-| **Exactly one `EXPOSE <port>` (numeric, TCP)** | one port per instance; it is published on a random host port at start |
-| ≤ 64 KB                                        | sanity limit                                                          |
+| Rule                                                         | Why                                                                   |
+| ------------------------------------------------------------ | --------------------------------------------------------------------- |
+| Must contain `FROM`                                          | it is an image definition                                             |
+| **Exactly one `EXPOSE <port>` (numeric, TCP)**               | one port per instance; it is published on a random host port at start |
+| ≤ 64 KB                                                      | sanity limit                                                          |
+| Every local `COPY`/`ADD` source is uploaded as build context | a missing file fails in the builder log, minutes later                |
 
 Warnings (non-blocking): base image using `:latest`, container running as
-`USER root`.
+`USER root`, a build context file that no instruction copies.
 
 ### Uploaded files
 
@@ -75,6 +76,11 @@ Warnings (non-blocking): base image using `:latest`, container running as
   COPY entrypoint.sh /entrypoint.sh
   COPY app /srv/app
   ```
+
+- Image files go in the **Files (image build context)** panel of the challenge
+  row. The **Files (player attachments)** panel is for handouts teams
+  download; those files never reach the build, so a `COPY` of one of them is
+  rejected when the Dockerfile is saved.
 
 ## Runtime environment variables
 

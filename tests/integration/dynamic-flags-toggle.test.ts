@@ -190,6 +190,28 @@ describe("FIX-1.1 dynamic flags toggle", () => {
       expect(res.status).toBe(400);
     });
 
+    it("creates a dynamic challenge from the multipart form with a braced flag", async () => {
+      mockSession(await createAdminUser());
+
+      const fd = new FormData();
+      for (const [key, value] of Object.entries({
+        ...baseForm,
+        flag: "flag{a}",
+        flagContent: "flag{a}",
+      }))
+        fd.append(key, String(value));
+
+      const res = await createChallengeApi(
+        new Request("http://localhost/api/admin/challenges", {
+          method: "POST",
+          body: fd,
+        }),
+      );
+      expect(res.status).toBe(201);
+      const { challenge } = await res.json();
+      expect(challenge.flag).toBe("flag{a}");
+    });
+
     it("persists dynamicFlags on a dynamic update and rejects toggling a static", async () => {
       mockSession(await createAdminUser());
       const dynamic = await createChallenge({ flag: "web2" });

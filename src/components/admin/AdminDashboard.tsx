@@ -20,6 +20,7 @@ import ChallengesManagement, {
   type Challenge,
   type ChallengeForm,
 } from "./ChallengesManagement";
+import type { FileVisibility } from "@/lib/uploads";
 
 export default function AdminDashboard() {
   const { data: session, status } = useSession();
@@ -181,11 +182,13 @@ export default function AdminDashboard() {
         if (form.link) formData.append("link", form.link);
         formData.append("mode", form.mode);
         formData.append("dynamicFlags", String(form.dynamicFlags));
-        if (form.mode === "dynamic" && form.flag.trim())
-          formData.append("flagContent", form.flag.trim());
         if (form.hints.length > 0) {
           formData.append("hints", JSON.stringify(form.hints));
         }
+        formData.append(
+          "purpose",
+          form.mode === "dynamic" ? "BUILD" : "ATTACHMENT",
+        );
         for (const file of formFiles) formData.append("file", file);
         res = await fetch("/api/admin/challenges", {
           method: "POST",
@@ -302,10 +305,15 @@ export default function AdminDashboard() {
     }
   };
 
-  const uploadFiles = async (challengeId: string, files: File[]) => {
+  const uploadFiles = async (
+    challengeId: string,
+    files: File[],
+    purpose: FileVisibility,
+  ) => {
     setUploadingId(challengeId);
     try {
       const formData = new FormData();
+      formData.append("purpose", purpose);
       for (const file of files) formData.append("file", file);
       const res = await fetch(`/api/admin/challenges/${challengeId}/files`, {
         method: "POST",

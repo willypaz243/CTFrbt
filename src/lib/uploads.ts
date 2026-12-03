@@ -34,6 +34,66 @@ export function storedFileName(file: { path: string }): string {
 }
 
 /**
+ * Allowed values of `ChallengeFile.visibility`: `ATTACHMENT` is downloadable
+ * by players, `BUILD` is Docker build context only.
+ */
+const FILE_VISIBILITIES = ["ATTACHMENT", "BUILD"] as const;
+/** Visibility of a stored `ChallengeFile`: one of {@link FILE_VISIBILITIES}. */
+export type FileVisibility = (typeof FILE_VISIBILITIES)[number];
+
+/**
+ * Maps a file purpose (an upload's `purpose` field, or a `visibility` query
+ * param) to a stored visibility.
+ *
+ * @param value - Raw purpose; absent or empty means `ATTACHMENT`.
+ * @returns Visibility to store, or `null` when the value is not one of
+ *   {@link FILE_VISIBILITIES}.
+ */
+export function parseFileVisibility(
+  value: FormDataEntryValue | null,
+): FileVisibility | null {
+  if (value === null || value === "") return "ATTACHMENT";
+  const normalized = String(value).trim().toUpperCase();
+  return (FILE_VISIBILITIES as readonly string[]).includes(normalized)
+    ? (normalized as FileVisibility)
+    : null;
+}
+
+/** Public shape of a stored `ChallengeFile`, as the admin APIs return it. */
+export interface ChallengeFileInfo {
+  id: string;
+  name: string;
+  path: string;
+  size: number;
+  /** One of {@link FILE_VISIBILITIES}. */
+  visibility: FileVisibility;
+  storedName: string;
+}
+
+/**
+ * Maps a stored `ChallengeFile` row to the shape the admin panels consume.
+ *
+ * @param file - Persisted row fields; `visibility` is a plain string column.
+ * @returns File info including the flat on-disk name (`storedName`).
+ */
+export function fileToInfo(file: {
+  id: string;
+  name: string;
+  path: string;
+  size: number;
+  visibility: string;
+}): ChallengeFileInfo {
+  return {
+    id: file.id,
+    name: file.name,
+    path: file.path,
+    size: file.size,
+    visibility: file.visibility as FileVisibility,
+    storedName: storedFileName(file),
+  };
+}
+
+/**
  * Validates a batch of incoming uploads against the per-file size, per-
  * challenge count, and total size limits, taking into account what the
  * challenge already has. Returns an error message, or null when acceptable.

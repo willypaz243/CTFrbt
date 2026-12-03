@@ -1,16 +1,17 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { storeChallengeFiles } from "@/lib/challenge-files";
 import { prisma } from "@/lib/prisma";
 import { invalidate, CACHE_KEYS } from "@/lib/cache";
 import { isValidChallengeLink, isValidPoints } from "@/lib/validation";
-import { writeFile, mkdir, rm } from "fs/promises";
-import { existsSync } from "fs";
-import path from "path";
+import { rm } from "fs/promises";
 import {
   checkUploadLimits,
-  sanitizeUploadName,
+  fileToInfo,
+  parseFileVisibility,
   uploadDirFor,
+  type FileVisibility,
 } from "@/lib/uploads";
 import { isFlagContent } from "@/lib/team-flag";
 
@@ -35,7 +36,12 @@ export async function GET() {
     orderBy: [{ category: "asc" }, { createdAt: "asc" }],
   });
 
-  return NextResponse.json({ challenges });
+  return NextResponse.json({
+    challenges: challenges.map((challenge) => ({
+      ...challenge,
+      files: challenge.files.map(fileToInfo),
+    })),
+  });
 }
 
 interface ChallengeCreateInput {
@@ -45,7 +51,6 @@ interface ChallengeCreateInput {
   flag?: string;
   multipleFlags?: boolean;
   dynamicFlags?: boolean;
-  flagContent?: string | null;
   category?: string;
   difficulty?: string;
   isActive?: boolean;
@@ -70,6 +75,7 @@ export async function POST(request: Request) {
 
     let body: ChallengeCreateInput;
     let uploads: File[] = [];
+    let fileVisibility: FileVisibility = "ATTACHMENT";
 
     if (isMultipart) {
       const form = await request.formData();
@@ -87,12 +93,19 @@ export async function POST(request: Request) {
         difficulty: field("difficulty"),
         link: field("link"),
         dynamicFlags: form.get("dynamicFlags") === "true",
-        flagContent: field("flagContent"),
         mode: field("mode"),
       };
       uploads = (form.getAll("file") as Array<File | string>).filter(
         (f): f is File => f instanceof File,
       );
+      const purpose = parseFileVisibility(form.get("purpose"));
+      if (!purpose) {
+        return NextResponse.json(
+          { error: "purpose must be ATTACHMENT or BUILD" },
+          { status: 400 },
+        );
+      }
+      fileVisibility = purpose;
       const hintsRaw = form.get("hints");
       if (typeof hintsRaw === "string" && hintsRaw.length > 0) {
         try {
@@ -131,7 +144,6 @@ export async function POST(request: Request) {
       flag,
       multipleFlags,
       dynamicFlags,
-      flagContent,
       mode,
       category,
       difficulty,
@@ -188,16 +200,6 @@ export async function POST(request: Request) {
     if (dynamicFlags !== undefined && typeof dynamicFlags !== "boolean") {
       return NextResponse.json(
         { error: "dynamicFlags must be a boolean" },
-        { status: 400 },
-      );
-    }
-
-    if (
-      body.flagContent != null &&
-      (typeof body.flagContent !== "string" || !isFlagContent(body.flagContent))
-    ) {
-      return NextResponse.json(
-        { error: "flagContent must be letters, digits, - and _" },
         { status: 400 },
       );
     }
@@ -270,33 +272,8 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: limitError }, { status: 400 });
       }
 
-      const dir = uploadDirFor(challenge.id);
-
       try {
-        await mkdir(dir, { recursive: true });
-        for (const upload of uploads) {
-          const cleanName = sanitizeUploadName(upload.name);
-          let storedName = cleanName;
-          const ext = path.extname(cleanName);
-          const base = path.basename(cleanName, ext);
-          let counter = 2;
-          while (existsSync(path.join(dir, storedName))) {
-            storedName = `${base}-${counter}${ext}`;
-            counter += 1;
-          }
-          await writeFile(
-            path.join(dir, storedName),
-            Buffer.from(await upload.arrayBuffer()),
-          );
-          await prisma.challengeFile.create({
-            data: {
-              name: upload.name,
-              path: `uploads/${challenge.id}/${storedName}`,
-              size: upload.size,
-              challengeId: challenge.id,
-            },
-          });
-        }
+        await storeChallengeFiles(challenge.id, uploads, fileVisibility);
       } catch (uploadError) {
         await prisma.challenge
           .delete({ where: { id: challenge.id } })

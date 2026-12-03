@@ -3,6 +3,7 @@
 import ExpiryCountdown from "@/components/ExpiryCountdown";
 import FlagHelpTooltip from "@/components/ui/FlagHelpTooltip";
 import { useSortableTable } from "@/hooks/useSortableTable";
+import type { ChallengeFileInfo, FileVisibility } from "@/lib/uploads";
 import type { FormEvent } from "react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 
@@ -20,14 +21,6 @@ export interface ChallengeContainerConfig {
   testState: string | null;
   testAccessUrl: string | null;
   testExpiresAt: string | null;
-}
-
-export interface ChallengeFileInfo {
-  id: string;
-  name: string;
-  path: string;
-  size: number;
-  storedName: string;
 }
 
 export interface Challenge {
@@ -87,7 +80,11 @@ interface ChallengesManagementProps {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onToggleChallenge: (id: string, isActive: boolean) => void;
   onDeleteChallenge: (id: string, title: string) => void;
-  onUploadFiles: (challengeId: string, files: File[]) => void;
+  onUploadFiles: (
+    challengeId: string,
+    files: File[],
+    purpose: FileVisibility,
+  ) => void;
   onDeleteFile: (challengeId: string, fileId: string) => void;
   onStartTest: (challengeId: string) => void;
   onStopTest: (challengeId: string) => void;
@@ -117,22 +114,43 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** Files of one visibility that belong to a challenge row. */
+function filesFor(
+  challenge: Challenge,
+  visibility: FileVisibility,
+): ChallengeFileInfo[] {
+  return (challenge.files ?? []).filter(
+    (file) => file.visibility === visibility,
+  );
+}
+
 /**
- * Expandable panel under a dynamic challenge row: lists the files that go
- * into the image build context and lets the admin upload/remove them.
+ * Expandable panel section: lists the files of one visibility and lets the
+ * admin upload (with that `purpose`) or remove them.
  */
 function ChallengeFilesPanel({
   challenge,
+  files,
+  purpose,
+  title,
+  hint,
   uploading,
   onUploadFiles,
   onDeleteFile,
 }: {
   challenge: Challenge;
+  files: ChallengeFileInfo[];
+  purpose: FileVisibility;
+  title: string;
+  hint: string;
   uploading: boolean;
-  onUploadFiles: (challengeId: string, files: File[]) => void;
+  onUploadFiles: (
+    challengeId: string,
+    files: File[],
+    purpose: FileVisibility,
+  ) => void;
   onDeleteFile: (challengeId: string, fileId: string) => void;
 }) {
-  const files = challenge.files ?? [];
   return (
     <div style={{ padding: "10px" }}>
       <div
@@ -143,9 +161,7 @@ function ChallengeFilesPanel({
           marginBottom: "6px",
         }}
       >
-        <span style={{ fontSize: "12px", fontWeight: 600 }}>
-          Files (image build context)
-        </span>
+        <span style={{ fontSize: "12px", fontWeight: 600 }}>{title}</span>
         <label
           className="btn"
           style={{
@@ -163,7 +179,8 @@ function ChallengeFilesPanel({
             disabled={uploading}
             onChange={(e) => {
               const picked = Array.from(e.target.files ?? []);
-              if (picked.length > 0) onUploadFiles(challenge.id, picked);
+              if (picked.length > 0)
+                onUploadFiles(challenge.id, picked, purpose);
               e.target.value = "";
             }}
           />
@@ -176,7 +193,7 @@ function ChallengeFilesPanel({
           marginBottom: "8px",
         }}
       >
-        The Dockerfile must COPY these files by their exact (stored) name.
+        {hint}
       </div>
       {files.length === 0 ? (
         <span style={{ fontSize: "12px", color: "var(--fg-dim)" }}>
@@ -1052,9 +1069,11 @@ export default function ChallengesManagement({
                   </button>
                 </span>
               ))}
-              {form.mode === "dynamic" && formFiles.length > 0 && (
+              {formFiles.length > 0 && (
                 <span style={{ fontSize: "11px", color: "var(--fg-dim)" }}>
-                  In the Dockerfile, COPY each file by its exact name.
+                  {form.mode === "dynamic"
+                    ? "Van al contexto de build de la imagen: en el Dockerfile, COPY cada archivo por su nombre exacto."
+                    : "Serán adjuntos descargables por los equipos."}
                 </span>
               )}
             </div>
@@ -1308,8 +1327,36 @@ export default function ChallengesManagement({
                       </span>
                     </span>
                   ) : (
-                    <span style={{ fontSize: "12px", color: "var(--fg-dim)" }}>
-                      —
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedId(expandedId === c.id ? null : c.id)
+                        }
+                        style={{
+                          background: "transparent",
+                          border: "none",
+                          color: "var(--fg-muted)",
+                          cursor: "pointer",
+                          fontSize: "12px",
+                          fontFamily: "var(--font-mono)",
+                          padding: 0,
+                        }}
+                        title="Manage attachments"
+                      >
+                        {expandedId === c.id ? "▾" : "▸"}
+                      </button>
+                      <span
+                        style={{ fontSize: "12px", color: "var(--fg-dim)" }}
+                      >
+                        —
+                      </span>
                     </span>
                   )}
                 </td>
@@ -1360,34 +1407,54 @@ export default function ChallengesManagement({
                   </div>
                 </td>
               </tr>
-              {c.containerConfig && expandedId === c.id && (
+              {expandedId === c.id && (
                 <tr>
                   <td
                     colSpan={8}
                     style={{ background: "var(--bg-muted, transparent)" }}
                   >
-                    <DockerfilePanel
-                      key={c.id}
-                      challenge={c}
-                      busy={rebuildBusyId === c.id}
-                      ttlBusy={ttlBusyId === c.id}
-                      flagContentBusy={flagContentBusyId === c.id}
-                      onRebuild={onRebuild}
-                      onSaveTtl={onSaveTtl}
-                      onSaveFlagContent={onSaveFlagContent}
-                    />
+                    {c.containerConfig && (
+                      <>
+                        <DockerfilePanel
+                          key={c.id}
+                          challenge={c}
+                          busy={rebuildBusyId === c.id}
+                          ttlBusy={ttlBusyId === c.id}
+                          flagContentBusy={flagContentBusyId === c.id}
+                          onRebuild={onRebuild}
+                          onSaveTtl={onSaveTtl}
+                          onSaveFlagContent={onSaveFlagContent}
+                        />
+                        <ChallengeFilesPanel
+                          challenge={c}
+                          files={filesFor(c, "BUILD")}
+                          purpose="BUILD"
+                          title="Files (image build context)"
+                          hint="The Dockerfile must COPY these files by their exact (stored) name. They never appear as player attachments."
+                          uploading={uploadingId === c.id}
+                          onUploadFiles={onUploadFiles}
+                          onDeleteFile={onDeleteFile}
+                        />
+                      </>
+                    )}
                     <ChallengeFilesPanel
                       challenge={c}
+                      files={filesFor(c, "ATTACHMENT")}
+                      purpose="ATTACHMENT"
+                      title="Files (player attachments)"
+                      hint="Descargables por los equipos desde la ficha del reto; nunca entran al contexto de build."
                       uploading={uploadingId === c.id}
                       onUploadFiles={onUploadFiles}
                       onDeleteFile={onDeleteFile}
                     />
-                    <TestInstancePanel
-                      challenge={c}
-                      busy={testBusyId === c.id}
-                      onStartTest={onStartTest}
-                      onStopTest={onStopTest}
-                    />
+                    {c.containerConfig && (
+                      <TestInstancePanel
+                        challenge={c}
+                        busy={testBusyId === c.id}
+                        onStartTest={onStartTest}
+                        onStopTest={onStopTest}
+                      />
+                    )}
                   </td>
                 </tr>
               )}
