@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { isChallengeUnlockedForTeam } from "@/lib/unlock";
+import { getGameWindowStatus } from "@/lib/game-window";
 import { readFile } from "fs/promises";
 import path from "path";
 
@@ -39,8 +40,15 @@ export async function GET(
 
   const isAdmin = session.user.isAdmin === true;
 
-  // Enforce challenge lock state (admin exempt)
+  // Enforce start time and challenge lock state (admin exempt)
   if (!isAdmin) {
+    if ((await getGameWindowStatus()).state === "not_started") {
+      return NextResponse.json(
+        { error: "The CTF hasn't started yet" },
+        { status: 403 },
+      );
+    }
+
     const unlocked = await isChallengeUnlockedForTeam(
       file.challenge.id,
       file.challenge.isLocked,

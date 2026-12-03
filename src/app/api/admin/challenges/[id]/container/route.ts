@@ -7,7 +7,7 @@ import { isFlagContent } from "@/lib/team-flag";
 import {
   deleteInstance,
   getBuild,
-  getInstance,
+  probeInstance,
   startBuild,
 } from "@/lib/orchestrator";
 import { readFile } from "fs/promises";
@@ -389,8 +389,11 @@ export async function GET(
   ) {
     const expired =
       config.testExpiresAt !== null && config.testExpiresAt < new Date();
-    const inst = expired ? null : await getInstance(config.testContainerId);
-    if (expired) {
+    const probe = expired ? null : await probeInstance(config.testContainerId);
+    const inst = probe?.kind === "found" ? probe.info : null;
+    if (probe?.kind === "unreachable") {
+      // No answer from the orchestrator: leave the test instance as it is.
+    } else if (expired) {
       await deleteInstance(config.testContainerId);
       await prisma.containerConfig.update({
         where: { challengeId: id },
