@@ -7,6 +7,9 @@ export { prisma };
 // a deliberate addition here.
 const TABLES = [
   "TeamJoinAttempt",
+  "PlazaFile",
+  "PlazaFlag",
+  "Plaza",
   "UserSession",
   "LoginAttempt",
   "SiteConfig",

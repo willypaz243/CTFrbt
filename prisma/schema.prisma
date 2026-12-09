@@ -47,6 +47,7 @@ model Team {
   pointHistory TeamPointHistory[]
   instances    ChallengeInstance[]
   teamFlags    TeamFlag[]
+  plaza        Plaza?
 }
 
 // ============================================
@@ -66,6 +67,7 @@ model Challenge {
   isActive         Boolean           @default(true)
   isLocked         Boolean           @default(false)
   link             String?           /// optional external link
+  sourceId         String?           @unique /// challenge id in the generator package (scripts/plazas-import.ts)
   solveExplanation String?           /// shown after solving
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
@@ -78,6 +80,8 @@ model Challenge {
   containerConfig  ContainerConfig?
   instances        ChallengeInstance[]
   teamFlags        TeamFlag[]
+  plazaFlags       PlazaFlag[]
+  plazaFiles       PlazaFile[]
 
   @@index([category])
   @@index([isActive])
@@ -158,6 +162,51 @@ model TeamFlag {
 
   @@unique([challengeId, teamId])
   @@index([flag])
+}
+
+/// A seat from the generator package: its own flag and files for each
+/// challenge. Created by scripts/plazas-import.ts. Given to one participant;
+/// assignedAt stays set even if the team is deleted, so a seat is never
+/// handed out twice.
+model Plaza {
+  number     Int         @id
+  teamId     String?     @unique
+  assignedAt DateTime?
+  createdAt  DateTime    @default(now())
+  team       Team?       @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  flags      PlazaFlag[]
+  files      PlazaFile[]
+}
+
+/// The flag of one seat for one challenge. Never changes once imported.
+model PlazaFlag {
+  plazaNumber Int
+  challengeId String
+  flag        String    @unique
+  createdAt   DateTime  @default(now())
+  plaza       Plaza     @relation(fields: [plazaNumber], references: [number], onDelete: Cascade)
+  challenge   Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@id([plazaNumber, challengeId])
+  @@index([challengeId])
+}
+
+/// A file of one seat for one challenge, stored outside public/
+/// (path is relative to the plazas directory, see src/lib/plazas.ts).
+model PlazaFile {
+  id          String    @id @default(cuid())
+  plazaNumber Int
+  challengeId String
+  name        String
+  path        String    @unique
+  size        Int
+  sha256      String
+  createdAt   DateTime  @default(now())
+  plaza       Plaza     @relation(fields: [plazaNumber], references: [number], onDelete: Cascade)
+  challenge   Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@unique([plazaNumber, challengeId, name])
+  @@index([challengeId])
 }
 
 model ChallengeFlag {
