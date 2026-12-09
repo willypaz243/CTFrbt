@@ -267,11 +267,14 @@ describe("readPlazaPackage", () => {
     rejects(pkg, "el reto web-01 no tiene puntos válidos");
   });
 
-  it.each([-5, 1.5, "cien"])("rejects %s as points", (puntos) => {
-    const pkg = fixture();
-    pkg.manifest.retos[0].puntos = puntos;
-    rejects(pkg, "el reto forense-01 no tiene puntos válidos");
-  });
+  it.each([-5, 1.5, "cien", " ", true, false, [500], [], {}])(
+    "rejects %j as points",
+    (puntos) => {
+      const pkg = fixture();
+      pkg.manifest.retos[0].puntos = puntos;
+      rejects(pkg, "el reto forense-01 no tiene puntos válidos");
+    },
+  );
 
   it("rejects a challenge without title", () => {
     const pkg = fixture();

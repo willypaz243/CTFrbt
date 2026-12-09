@@ -84,13 +84,14 @@ function readChallenge(raw: unknown): PackageChallenge {
   for (const field of ["titulo", "descripcion", "categoria", "dificultad"]) {
     if (!isText(raw[field])) fail(`al reto ${id} le falta ${field}`);
   }
-  const points = Number(raw.puntos);
-  if (
-    raw.puntos === null ||
-    raw.puntos === "" ||
-    !Number.isInteger(points) ||
-    points < 0
-  ) {
+  // Only a number, or text with a number: Number() would also take true or [500].
+  const points =
+    typeof raw.puntos === "number"
+      ? raw.puntos
+      : isText(raw.puntos)
+        ? Number(raw.puntos)
+        : NaN;
+  if (!Number.isInteger(points) || points < 0) {
     fail(`el reto ${id} no tiene puntos válidos`);
   }
   return {

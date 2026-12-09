@@ -23,6 +23,9 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # build script runs `prisma generate && next build`
 RUN pnpm build
+# scripts/plazas-import.ts runs outside the Next bundle and needs adm-zip
+# (no dependencies of its own): copy it out of pnpm's symlinks.
+RUN cp -rL node_modules/adm-zip /tmp/adm-zip
 
 # ---------------- runner ----------------
 FROM node:22-alpine AS runner
@@ -39,21 +42,23 @@ RUN apk add --no-cache postgresql-client su-exec \
 RUN npm install -g prisma@6 tsx
 
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
-RUN mkdir -p /app/public/uploads && chown -R nextjs:nodejs /app/public/uploads
+RUN mkdir -p /app/public/uploads /app/storage/plazas \
+    && chown -R nextjs:nodejs /app/public/uploads /app/storage
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
+COPY --from=builder --chown=nextjs:nodejs /tmp/adm-zip ./node_modules/adm-zip
 
-COPY --from=builder --chown=nextjs:nodejs /app/src/lib/prisma.ts /app/src/lib/orchestrator.ts /app/src/lib/instance-pause-controller.ts /app/src/lib/event-mode.ts /app/src/lib/event-mode-switch.ts /app/src/lib/participants.ts ./src/lib/
-COPY --from=builder --chown=nextjs:nodejs /app/scripts/instance-pause-worker.ts /app/scripts/event-mode.ts ./scripts/
+COPY --from=builder --chown=nextjs:nodejs /app/src/lib/prisma.ts /app/src/lib/orchestrator.ts /app/src/lib/instance-pause-controller.ts /app/src/lib/event-mode.ts /app/src/lib/event-mode-switch.ts /app/src/lib/participants.ts /app/src/lib/plaza-package.ts /app/src/lib/plazas.ts ./src/lib/
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/instance-pause-worker.ts /app/scripts/event-mode.ts /app/scripts/plazas-import.ts ./scripts/
 
-# The uploads volume's mount point is owned by root (rootless podman does
+# The volumes' mount points are owned by root (rootless podman does
 # not copy ownership up), so start as root just long enough to fix it, then
 # drop to nextjs for the actual app.
 USER root
 EXPOSE 3000
 
-CMD ["sh", "-c", "chown nextjs:nodejs /app/public/uploads && exec su-exec nextjs sh -c 'prisma migrate deploy && node server.js'"]
+CMD ["sh", "-c", "chown nextjs:nodejs /app/public/uploads /app/storage/plazas && chmod 700 /app/storage/plazas && exec su-exec nextjs sh -c 'prisma migrate deploy && node server.js'"]
 
 # ---------------- orchestrator (dynamic challenge containers) ----------------
 FROM base AS orchestrator

@@ -124,6 +124,28 @@ Everything the app needs (see `.env.example` and `.env.prod`):
 6. **Smoke test**: register a test team, start an instance, connect
    `http://<GATEWAY_HOST>:<port>`, submit its flag.
 
+## Importing generator seats
+
+The SCESI Noel generator exports a package (`paquete-*.zip`) with one seat
+("plaza") per participant: its own flag and files for each challenge. Import
+it on the server, as the `nextjs` user so the app can read the files:
+
+```bash
+podman compose -f docker-compose.prod.yml cp paquete.zip app:/tmp/paquete.zip
+podman compose -f docker-compose.prod.yml exec -u nextjs app tsx scripts/plazas-import.ts /tmp/paquete.zip
+podman compose -f docker-compose.prod.yml exec -u nextjs app tsx scripts/plazas-import.ts /tmp/paquete.zip --apply
+podman compose -f docker-compose.prod.yml exec app rm /tmp/paquete.zip
+```
+
+- Without `--apply` it only checks the package and shows what it would do.
+- New challenges are created hidden, with per-participant flags: review
+  them in the admin panel (hints, Dockerfile for services) and activate them.
+- It only adds. A challenge imported before keeps its text, and a package
+  that would change a seat's flag or files is refused as a whole.
+- Seat files live in the `plazas_data` volume (`/app/storage/plazas`),
+  outside `public/`. The admin backup does not include them: keep the
+  package itself, which holds every flag, somewhere private.
+
 ## Operating the host during an event
 
 - **Fleet tab** (admin): live table of every instance (state, address,

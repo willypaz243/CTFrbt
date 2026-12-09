@@ -24,6 +24,7 @@ services:
         condition: service_started
     volumes:
       - uploads_data:/app/public/uploads
+      - plazas_data:/app/storage/plazas
 
   # Independent policy worker: no Docker socket, no browser required.
   instance-pause-controller:
@@ -125,4 +126,5 @@ services:
 volumes:
   pgdata:
   uploads_data:
+  plazas_data:
   gateway_data:

@@ -23,6 +23,8 @@ LICENSE
 
 prisma/generated
 public/uploads
+storage
+*.zip
 
 *.log
 *.tsbuildinfo

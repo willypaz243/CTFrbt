@@ -39,6 +39,10 @@ Thumbs.db
 # Uploads (user-generated)
 public/uploads/
 
+# Generator seat files: every participant's flags and files (scripts/plazas-import.ts)
+storage/
+paquete-*.zip
+
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
