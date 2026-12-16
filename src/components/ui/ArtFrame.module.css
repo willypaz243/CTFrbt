@@ -1,0 +1,63 @@
+/* Uses the accent (`--c`) and the effects of the view it is in. */
+.frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: var(--size);
+  height: var(--size);
+  border: 1px solid var(--c);
+  background: var(--halo) rgba(0, 0, 0, 0.55);
+  box-shadow: var(--fringe);
+}
+.frame * {
+  animation: none;
+}
+.frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--lines);
+  pointer-events: none;
+}
+.art {
+  width: calc(var(--size) - 24px);
+  height: calc(var(--size) - 24px);
+}
+.corner {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+}
+.corner::before,
+.corner::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: -2px;
+  width: 2px;
+  height: 15px;
+  background: var(--c);
+  transform: rotate(45deg);
+}
+.corner::after {
+  transform: rotate(-45deg);
+}
+.corner:nth-of-type(odd) {
+  left: 7px;
+}
+.corner:nth-of-type(even) {
+  right: 7px;
+}
+.corner:nth-of-type(-n + 2) {
+  top: 7px;
+}
+.corner:nth-of-type(n + 3) {
+  bottom: 7px;
+}
+
+@media (max-width: 720px) {
+  .frame {
+    margin-bottom: 8px;
+  }
+}

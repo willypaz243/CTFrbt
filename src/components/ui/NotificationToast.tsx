@@ -1,131 +1,69 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Notification } from "@/lib/notifications";
+import { useLayoutEffect, useRef, type CSSProperties } from "react";
+import { ANNOUNCEMENT_COLOR, type Notification } from "@/lib/notifications";
+import { createEntrance, prefersStill } from "@/lib/terminal/entrance";
+import { Hat } from "@/themes/christmas/Lights";
+import effects from "./effects.module.css";
+import styles from "./NotificationToast.module.css";
 
-interface NotificationToastProps {
-  notification: Notification;
-  onDismiss: (id: string) => void;
-}
+const FREEZE_COLOR = "#ffb000";
 
 export default function NotificationToast({
   notification,
   onDismiss,
-}: NotificationToastProps) {
-  const [visible, setVisible] = useState(true);
-  const [exiting, setExiting] = useState(false);
+}: {
+  notification: Notification;
+  onDismiss: (notification: Notification) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const isAnnouncement = notification.type === "announcement";
+  const color = isAnnouncement ? ANNOUNCEMENT_COLOR : FREEZE_COLOR;
 
-  useEffect(() => {
-    if (!notification.autoHide) return;
+  useLayoutEffect(() => {
+    const toast = ref.current;
+    if (!toast || prefersStill()) return;
+    const show = createEntrance(color);
+    const [bar, body] = toast.querySelectorAll<HTMLElement>("[data-part]");
+    show.reveal(bar, 0);
+    show.enter(body, 180, { transform: "translateY(-10px)" }, 200);
+    return show.cancel;
+  }, [color]);
 
-    const timer = setTimeout(() => {
-      setExiting(true);
-      setTimeout(() => {
-        setVisible(false);
-        onDismiss(notification.id);
-      }, 300);
-    }, notification.autoHideDelay);
-
-    return () => clearTimeout(timer);
-  }, [
-    notification.autoHide,
-    notification.autoHideDelay,
-    notification.id,
-    onDismiss,
-  ]);
-
-  if (!visible) return null;
-
-  const isFreeze = notification.type === "freeze-warning";
-  const bgColor = isFreeze
-    ? "rgba(255, 184, 0, 0.15)"
-    : "rgba(255, 255, 255, 0.06)";
-  const borderColor = isFreeze ? "var(--neon-amber)" : "var(--border-hover)";
-  const iconColor = isFreeze ? "var(--neon-amber)" : "var(--fg)";
-  const icon = isFreeze ? "!" : ">|";
+  const close = () => {
+    const done = () => onDismiss(notification);
+    if (!ref.current || prefersStill()) return done();
+    ref.current
+      .animate([{}, { opacity: 0, transform: "translateX(24px)" }], {
+        duration: 200,
+        fill: "forwards",
+      })
+      .finished.then(done, done);
+  };
 
   return (
     <div
-      style={{
-        maxWidth: "360px",
-        padding: "12px 16px",
-        border: `1px solid ${borderColor}`,
-        borderRadius: "0",
-        background: bgColor,
-        color: "var(--fg)",
-        fontFamily: "var(--font-mono)",
-        fontSize: "12px",
-        lineHeight: 1.5,
-        boxShadow: `0 4px 12px ${isFreeze ? "rgba(255, 184, 0, 0.2)" : "rgba(255, 255, 255, 0.08)"}`,
-        opacity: exiting ? 0 : 1,
-        transform: exiting ? "translateX(20px)" : "translateX(0)",
-        transition: "opacity 0.3s ease, transform 0.3s ease",
-        pointerEvents: exiting ? "none" : "auto",
-      }}
-      role="alert"
-      aria-live="polite"
+      ref={ref}
+      className={`${effects.still} ${styles.toast}`}
+      style={
+        {
+          "--c": color,
+          "--time": `${notification.autoHideDelay}ms`,
+        } as CSSProperties
+      }
     >
-      <div style={{ display: "flex", alignItems: "flex-start", gap: "10px" }}>
-        <span
-          style={{
-            fontSize: "16px",
-            color: iconColor,
-            flexShrink: 0,
-            marginTop: "1px",
-          }}
-        >
-          {icon}
-        </span>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          {notification.type === "announcement" && (
-            <div
-              style={{
-                fontWeight: 600,
-                fontSize: "13px",
-                marginBottom: "4px",
-                color: "var(--fg)",
-              }}
-            >
-              {notification.title}
-            </div>
-          )}
-          <div
-            style={{
-              fontSize: "12px",
-              color: "var(--fg-muted)",
-              whiteSpace: "pre-wrap",
-              wordBreak: "break-word",
-            }}
-          >
-            {notification.type === "announcement"
-              ? notification.content
-              : notification.message}
-          </div>
-        </div>
-        <button
-          onClick={() => {
-            setExiting(true);
-            setTimeout(() => {
-              setVisible(false);
-              onDismiss(notification.id);
-            }, 300);
-          }}
-          style={{
-            background: "transparent",
-            border: "none",
-            color: "var(--fg-dim)",
-            cursor: "pointer",
-            padding: "2px 6px",
-            fontSize: "14px",
-            lineHeight: 1,
-            flexShrink: 0,
-            marginTop: "-4px",
-            marginRight: "-4px",
-          }}
-          aria-label="Dismiss"
-        >
-          ×
+      {isAnnouncement && <Hat />}
+      <div className={styles.bar} data-part="bar">
+        <b>!</b>
+        <strong>{isAnnouncement ? notification.title : "aviso"}</strong>
+        <button onClick={close} aria-label="Cerrar el aviso" title="Cerrar">
+          X
         </button>
+      </div>
+      <div className={styles.body} data-part="body">
+        <p>{isAnnouncement ? notification.content : notification.message}</p>
+        {/* Closes it when it runs out; it waits under the mouse or away. */}
+        <i className={styles.time} onAnimationEnd={close} />
       </div>
     </div>
   );

@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
 import { Roboto_Mono, Inter } from "next/font/google";
 import "./globals.css";
+import { cookies } from "next/headers";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { PLATFORM_NAME } from "@/lib/brand";
+import { INTRO_COOKIE } from "@/lib/intro/cookie";
 import Providers from "@/components/Providers";
 import TerminalWindow from "@/components/terminal/TerminalWindow";
-import Background3D from "@/components/Background3D";
+import Intro from "@/components/Intro";
+import ScesiLogo from "@/components/ScesiLogo";
+import SolvedMessage from "@/components/ui/SolvedMessage";
+import { activeTheme } from "@/themes";
+import ThemeLayer from "@/themes/ThemeLayer";
 import { Toaster } from "react-hot-toast";
 import { FaCheck, FaTimes } from "react-icons/fa";
 
@@ -19,10 +26,14 @@ const inter = Inter({
   variable: "--font-inter",
 });
 
-export const metadata: Metadata = {
-  title: "CTFrbt",
-  description: "Capture The Flag Platform",
-};
+// Read per request, like the theme itself: THEME is set at run time.
+export function generateMetadata(): Metadata {
+  return {
+    title: PLATFORM_NAME,
+    description: "Capture The Flag Platform",
+    icons: activeTheme() ? "/icons/tree.svg" : "/icons/flag.svg",
+  };
+}
 
 export default async function RootLayout({
   children,
@@ -30,13 +41,23 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const session = await getServerSession(authOptions);
+  const theme = activeTheme();
+  const firstVisit = !(await cookies()).has(INTRO_COOKIE);
 
   return (
-    <html lang="es">
+    <html lang="es" data-theme={theme ?? undefined}>
       <body className={`${robotoMono.variable} ${inter.variable}`}>
         <Providers session={session}>
-          <Background3D />
-          <TerminalWindow session={session}>{children}</TerminalWindow>
+          <ScesiLogo theme={theme} />
+          {theme && <ThemeLayer theme={theme} place="backdrop" />}
+          <Intro firstVisit={firstVisit} theme={theme}>
+            <TerminalWindow session={session} theme={theme}>
+              {children}
+            </TerminalWindow>
+            {theme && <ThemeLayer theme={theme} place="frame" />}
+          </Intro>
+          <SolvedMessage />
+          {theme && <ThemeLayer theme={theme} place="solved" />}
           <Toaster
             position="top-center"
             toastOptions={{

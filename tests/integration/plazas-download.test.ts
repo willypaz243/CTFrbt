@@ -101,16 +101,23 @@ async function twoSeats(
   return { challengeId: created.id, files, ana, beto };
 }
 
-async function listedFiles(challengeId: string) {
+async function listed(challengeId: string) {
   invalidate(CACHE_KEYS.CHALLENGES);
   const body = await (await listChallenges()).json();
   const all = (
     Object.values(body.challengesByCategory ?? {}) as Array<
-      Array<{ id: string; files: Array<{ id: string; name: string }> }>
+      Array<{
+        id: string;
+        isWaiting: boolean;
+        files: Array<{ id: string; name: string }>;
+      }>
     >
   ).flat();
-  return all.find((c) => c.id === challengeId)?.files ?? [];
+  return all.find((c) => c.id === challengeId);
 }
+
+const listedFiles = async (challengeId: string) =>
+  (await listed(challengeId))?.files ?? [];
 
 const download = (fileId: string) =>
   downloadFile(new Request("http://localhost/api/files/x"), {
@@ -126,6 +133,7 @@ describe("plazas download", () => {
     expect(await listedFiles(challengeId)).toEqual([
       { id: files[0], name: "captura.pcap", size: 18 },
     ]);
+    expect((await listed(challengeId))?.isWaiting).toBe(false);
     const own = await download(files[0]);
     expect(own.status).toBe(200);
     expect(await own.text()).toBe("datos de la plaza 1");
@@ -151,6 +159,7 @@ describe("plazas download", () => {
     });
     mockSession(late);
     expect(await listedFiles(challengeId)).toEqual([]);
+    expect((await listed(challengeId))?.isWaiting).toBe(true);
     expect((await download(files[0])).status).toBe(404);
   });
 

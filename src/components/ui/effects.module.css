@@ -1,0 +1,24 @@
+/* Still versions of the screen effects, switched by the same Settings. */
+.still {
+  --lines: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.16) 0 1px,
+    transparent 1px 3px
+  );
+  --fringe:
+    1.5px 0 1px rgba(0, 30, 255, 0.55), -1.5px 0 1px rgba(255, 0, 80, 0.45);
+  --halo: radial-gradient(
+    circle at center,
+    color-mix(in srgb, var(--c) 18%, transparent),
+    transparent 70%
+  );
+}
+:global(.crt-scanlines-disabled) .still {
+  --lines: none;
+}
+:global(.crt-phosphor-disabled) .still {
+  --fringe: 0 0 transparent;
+}
+:global(.crt-glow-disabled) .still {
+  --halo: none;
+}

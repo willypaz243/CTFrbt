@@ -11,6 +11,7 @@ services:
       DATABASE_URL: ${DATABASE_URL}
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
       NEXTAUTH_URL: ${NEXTAUTH_URL}
+      THEME: ${THEME:-}
     networks:
       - ctfrbt-network
     deploy:

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import { IconType } from "react-icons";
+import type { IconType } from "react-icons";
+import { loadIcons } from "@/lib/art/gi-icons";
+import { hintAll } from "@/components/ui/hint";
 
 interface IconData {
   name: string;
@@ -16,17 +18,28 @@ interface TeamIconSelectorProps {
 
 const BASE_GRID_WIDTH = 64;
 
+// Lit when it can be used, so it reads as a button and not as text.
+const pagerStyle = (enabled: boolean): React.CSSProperties => ({
+  background: enabled ? "var(--fg)" : "transparent",
+  border: `1px solid ${enabled ? "var(--fg)" : "var(--border)"}`,
+  color: enabled ? "#000" : "var(--fg-dim)",
+  fontFamily: "var(--font-mono)",
+  fontSize: "12px",
+  fontWeight: 700,
+  cursor: enabled ? "pointer" : "not-allowed",
+  padding: "4px 10px",
+});
+
 let iconCatalogPromise: Promise<IconData[]> | null = null;
 
 function loadIconCatalog(): Promise<IconData[]> {
   if (!iconCatalogPromise) {
-    iconCatalogPromise = import("react-icons/gi").then((module) => {
-      const moduleIcons = module as unknown as Record<string, IconType>;
+    iconCatalogPromise = loadIcons().then((moduleIcons) => {
       return Object.keys(moduleIcons)
         .filter((name) => name.startsWith("Gi"))
         .map((name) => ({
           name,
-          component: moduleIcons[name] as IconType,
+          component: moduleIcons[name],
         }))
         .sort((a, b) => a.name.localeCompare(b.name));
     });
@@ -62,6 +75,7 @@ export default function TeamIconSelector({
         const catalog = await loadIconCatalog();
         setIcons(catalog);
       } catch {
+        iconCatalogPromise = null; // opening it again retries
         setLoadError("No se pudieron cargar los iconos");
       }
       setLoading(false);
@@ -114,6 +128,12 @@ export default function TeamIconSelector({
     setPage((current) => Math.min(current, totalPages));
   }, [totalPages]);
 
+  // Once the icons are there, the search and the next page blink.
+  const ready = !loading && icons.length > 0;
+  useEffect(() => {
+    if (ready) return hintAll(containerRef.current, 300);
+  }, [ready]);
+
   const handlePrev = () => setPage((p) => Math.max(1, p - 1));
   const handleNext = () => setPage((p) => Math.min(totalPages, p + 1));
 
@@ -129,14 +149,23 @@ export default function TeamIconSelector({
     [onChange],
   );
 
+  // Arrows change the page, except while typing in the search.
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.target instanceof HTMLInputElement) return;
+    if (e.key === "ArrowLeft") handlePrev();
+    else if (e.key === "ArrowRight") handleNext();
+  };
+
   return (
-    <div ref={containerRef}>
+    <div ref={containerRef} onKeyDown={handleKeyDown}>
       <input
         type="text"
         className="form-input"
         value={searchQuery}
         onChange={handleSearchChange}
-        placeholder="Buscar iconos..."
+        placeholder="Buscar en inglés: chess, skull, dragon..."
+        aria-label="Buscar iconos"
+        data-hint
         style={{ fontSize: "13px", marginBottom: "10px" }}
         disabled={loading}
       />
@@ -222,40 +251,27 @@ export default function TeamIconSelector({
               type="button"
               onClick={handlePrev}
               disabled={page <= 1}
-              aria-label="Previous icon page"
-              title="Previous icon page"
-              style={{
-                background: "transparent",
-                border: "1px solid var(--border)",
-                color: page <= 1 ? "var(--fg-dim)" : "var(--fg)",
-                fontFamily: "var(--font-mono)",
-                fontSize: "12px",
-                cursor: page <= 1 ? "not-allowed" : "pointer",
-                padding: "4px 10px",
-              }}
+              aria-label="Página anterior"
+              title="Página anterior (←)"
+              className="icon-pager"
+              style={pagerStyle(page > 1)}
             >
-              ←
+              ◀ anterior
             </button>
             <span>
-              Page {page} of {totalPages}
+              página {page} de {totalPages}
             </span>
             <button
               type="button"
               onClick={handleNext}
               disabled={page >= totalPages}
-              aria-label="Next icon page"
-              title="Next icon page"
-              style={{
-                background: "transparent",
-                border: "1px solid var(--border)",
-                color: page >= totalPages ? "var(--fg-dim)" : "var(--fg)",
-                fontFamily: "var(--font-mono)",
-                fontSize: "12px",
-                cursor: page >= totalPages ? "not-allowed" : "pointer",
-                padding: "4px 10px",
-              }}
+              aria-label="Página siguiente"
+              title="Página siguiente (→)"
+              data-hint
+              className="icon-pager"
+              style={pagerStyle(page < totalPages)}
             >
-              →
+              siguiente ▶
             </button>
           </div>
         </>

@@ -1,34 +1,24 @@
 "use client";
 
+import { useEffect } from "react";
 import { useNotifications } from "@/hooks/useNotifications";
+import { watchPresence } from "@/lib/presence";
 import NotificationToast from "./NotificationToast";
+import styles from "./NotificationToast.module.css";
 
 export default function NotificationPortal() {
-  const { notifications, dismissNotification, isLoading } = useNotifications();
+  const { notifications, dismiss } = useNotifications();
 
-  if (isLoading || notifications.length === 0) {
-    return null;
-  }
+  // Their time only runs while the person is here to read them.
+  useEffect(() => watchPresence(() => {}), []);
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        top: "20px",
-        right: "20px",
-        zIndex: 9999,
-        pointerEvents: "none",
-        display: "flex",
-        flexDirection: "column",
-        gap: "8px",
-        alignItems: "flex-end",
-      }}
-    >
+    <div className={styles.corner} role="status">
       {notifications.map((notification) => (
         <NotificationToast
           key={notification.id}
           notification={notification}
-          onDismiss={dismissNotification}
+          onDismiss={dismiss}
         />
       ))}
     </div>

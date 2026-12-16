@@ -1,0 +1,85 @@
+/* Over everything and for a moment: it never takes a click. */
+.message {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 9000;
+  display: grid;
+  justify-items: center;
+  width: min(400px, 100vw);
+  padding: 14px 0 12px;
+  translate: -50% -50%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(0 0 0 / 88%) 22% 78%,
+    transparent
+  );
+  font-family: var(--font-mono);
+  pointer-events: none;
+  animation: stay 4.6s both;
+}
+
+/* Two lines that open from the middle. */
+.message::before,
+.message::after {
+  content: "";
+  position: absolute;
+  inset: 0 8% auto;
+  height: 1px;
+  background: #fff;
+  animation: open 2s cubic-bezier(0.25, 0.75, 0.4, 1) 0.3s both;
+}
+.message::after {
+  inset: auto 8% 0;
+}
+
+.message b {
+  position: relative;
+  color: #fff;
+  font-size: 34px;
+  line-height: 1.08;
+  letter-spacing: 0.06em;
+  margin-right: -0.06em;
+}
+.message b::after {
+  content: attr(data-echo);
+  position: absolute;
+  inset: 0;
+  left: 1px;
+  opacity: 0.28;
+}
+.message i {
+  margin-top: 6px;
+  color: var(--neon-green);
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@keyframes open {
+  from {
+    scale: 0 1;
+  }
+}
+@keyframes stay {
+  0%,
+  5% {
+    opacity: 0;
+  }
+  8%,
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

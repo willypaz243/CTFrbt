@@ -1,0 +1,44 @@
+/* Inside a sheet, which gives the color (`--c`). */
+.form {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 92px;
+  min-height: 42px;
+  background: #1d1d21;
+  font-size: 14px;
+}
+.form + .form {
+  margin-top: 6px;
+}
+.form label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: var(--lines) var(--c);
+  color: #000;
+  font-weight: 700;
+  text-shadow: none;
+}
+.form input {
+  min-width: 0;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+}
+.form button {
+  border: 1px solid var(--c);
+  background: #000;
+  color: var(--c);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.form button:hover:not(:disabled) {
+  background: var(--c);
+  color: #000;
+}
+.form :is(input, button):focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: -2px;
+}

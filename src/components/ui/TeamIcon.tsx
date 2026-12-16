@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
-import { IconType } from "react-icons";
+import { useEffect, useState } from "react";
+import type { IconType } from "react-icons";
+import { findIcon, loadIcons } from "@/lib/art/gi-icons";
 
 interface TeamIconProps {
   name: string;
@@ -10,55 +11,24 @@ interface TeamIconProps {
   fallback?: React.ReactNode;
 }
 
-let cachedIconsModule: Record<string, IconType> | null = null;
-let iconsModulePromise: Promise<Record<string, IconType>> | null = null;
-
-function loadIconsModule(): Promise<Record<string, IconType>> {
-  if (cachedIconsModule) {
-    return Promise.resolve(cachedIconsModule);
-  }
-  if (!iconsModulePromise) {
-    iconsModulePromise = import("react-icons/gi").then((mod) => {
-      cachedIconsModule = mod as unknown as Record<string, IconType>;
-      return cachedIconsModule;
-    });
-  }
-  return iconsModulePromise;
-}
-
 export default function TeamIcon({
   name,
   color = "var(--fg)",
   size = 20,
   fallback = null,
 }: TeamIconProps) {
-  const [moduleIcons, setModuleIcons] = useState<Record<
-    string,
-    IconType
-  > | null>(null);
+  const [IconComponent, setIconComponent] = useState<IconType | null>(null);
 
   useEffect(() => {
     let isMounted = true;
-    if (cachedIconsModule) {
-      setModuleIcons(cachedIconsModule);
-      return;
-    }
-    loadIconsModule().then((icons) => {
-      if (isMounted) {
-        setModuleIcons(icons);
-      }
-    });
+    loadIcons().then(
+      (icons) => isMounted && setIconComponent(() => findIcon(icons, name)),
+      () => {},
+    );
     return () => {
       isMounted = false;
     };
-  }, []);
-
-  const IconComponent = useMemo(() => {
-    if (!moduleIcons && !cachedIconsModule) return null;
-    const source = moduleIcons || cachedIconsModule;
-    // Anything else, like "constructor", is not an icon and breaks the page.
-    return source && name.startsWith("Gi") ? source[name] : null;
-  }, [name, moduleIcons]);
+  }, [name]);
 
   if (!IconComponent) {
     return <>{fallback}</>;

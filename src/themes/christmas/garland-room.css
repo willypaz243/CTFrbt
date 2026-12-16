@@ -1,0 +1,10 @@
+/* Room for the lights, outside the window. Not in the module: it only takes
+   selectors with a class of its own, and the window is not from this theme. */
+[data-theme="christmas"] .app-shell {
+  padding: 22px 18px 16px;
+}
+@media (max-width: 768px) {
+  [data-theme="christmas"] .app-shell {
+    padding: 18px 14px 0;
+  }
+}

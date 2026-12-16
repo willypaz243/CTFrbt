@@ -1,6 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { FiSettings } from "react-icons/fi";
+import toast from "react-hot-toast";
+import { NO_MOTION, replayIntro } from "@/lib/intro/replay";
 
 interface CRTEffects {
   scanlines: boolean;
@@ -67,6 +70,11 @@ export default function CRTSettings() {
     setEffects((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const showIntro = () => {
+    setIsOpen(false);
+    if (!replayIntro()) toast(NO_MOTION);
+  };
+
   const labels: Record<keyof CRTEffects, string> = {
     scanlines: "Scanlines",
     flicker: "Screen Flicker",
@@ -79,9 +87,11 @@ export default function CRTSettings() {
     <div className="crt-settings" style={{ position: "relative" }}>
       <button
         className="title-action-btn"
+        data-hint
         onClick={() => setIsOpen(!isOpen)}
         style={isOpen ? { borderColor: "var(--fg)", color: "var(--fg)" } : {}}
       >
+        <FiSettings size={11} aria-hidden="true" />
         Settings
       </button>
 
@@ -123,6 +133,23 @@ export default function CRTSettings() {
               <span>{effects[key] ? "☑" : "☐"}</span>
             </div>
           ))}
+          <button
+            onClick={showIntro}
+            style={{
+              width: "100%",
+              padding: "8px 14px",
+              border: "none",
+              borderTop: "1px solid var(--border)",
+              background: "transparent",
+              color: "var(--fg)",
+              fontFamily: "inherit",
+              fontSize: "12px",
+              textAlign: "left",
+              cursor: "pointer",
+            }}
+          >
+            Ver presentación
+          </button>
         </div>
       )}
     </div>

@@ -3,6 +3,12 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { EVENT_ABOUT, EVENT_ART, EVENT_NAME } from "@/lib/brand";
+import EventClock from "@/components/event/EventClock";
+import effects from "@/components/ui/effects.module.css";
+import { activeTheme } from "@/themes";
+import ThemeLayer from "@/themes/ThemeLayer";
+import styles from "./page.module.css";
 
 export default async function Home() {
   const session = await getServerSession(authOptions);
@@ -12,79 +18,40 @@ export default async function Home() {
     orderBy: { createdAt: "desc" },
     select: { registrationEnabled: true },
   });
+  const theme = activeTheme();
   const registrationOpen = config?.registrationEnabled !== false;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <h1
-        style={{
-          fontSize: "28px",
-          fontWeight: 700,
-          marginBottom: "16px",
-          letterSpacing: "1px",
-        }}
-      >
-        Bienvenido a CTFrbt
-      </h1>
-
-      <p
-        style={{
-          color: "var(--fg-muted)",
-          fontSize: "15px",
-          lineHeight: 1.7,
-          marginBottom: "32px",
-          maxWidth: "600px",
-        }}
-      >
-        Plataforma Capture The Flag con estética de terminal. Inicia sesión para
-        resolver retos, enviar flags y subir en la clasificación.
-      </p>
-
-      <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-        <Link href="/auth/signin" className="btn btn-primary">
-          Entrar
-        </Link>
-        {registrationOpen ? (
-          <Link href="/auth/signup" className="btn">
-            Registrarse
+    <div className={`${effects.still} ${styles.home}`}>
+      <div className={styles.text}>
+        <h1 aria-label={EVENT_NAME}>
+          <pre className={styles.name} aria-hidden="true">
+            {EVENT_ART}
+          </pre>
+        </h1>
+        <p className={styles.about}>{EVENT_ABOUT}</p>
+        <EventClock />
+        <div className={styles.actions}>
+          <Link href="/auth/signin" className="btn btn-primary">
+            Entrar
           </Link>
-        ) : (
-          <span style={{ color: "var(--fg-dim)", alignSelf: "center" }}>
-            Registro cerrado
-          </span>
-        )}
-        <Link href="/rules" className="btn">
-          Reglas
-        </Link>
+          {registrationOpen ? (
+            <Link href="/auth/signup" className="btn">
+              Registrarse
+            </Link>
+          ) : (
+            <span className={styles.closed}>Registro cerrado</span>
+          )}
+          <Link href="/rules" className="btn">
+            Reglas
+          </Link>
+        </div>
       </div>
-
-      <div
-        style={{
-          marginTop: "48px",
-          padding: "20px",
-          border: "1px solid var(--border)",
-          width: "100%",
-          flexGrow: 1,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <pre
-          style={{
-            fontSize: "clamp(12px, 2.2vw, 24px)",
-            color: "var(--fg-dim)",
-            lineHeight: 1.5,
-          }}
-        >
-          {`  ██████╗████████╗███████╗██████╗ ██████╗ ████████╗
- ██╔════╝╚══██╔══╝██╔════╝██╔══██╗██╔══██╗╚══██╔══╝
- ██║        ██║   █████╗  ██████╔╝██████╔╝   ██║   
- ██║        ██║   ██╔══╝  ██╔══██╗██╔══██╗   ██║   
- ╚██████╗   ██║   ██║     ██║  ██║██████╔╝   ██║   
-  ╚═════╝   ╚═╝   ╚═╝     ╚═╝  ╚═╝╚═════╝    ╚═╝`}
-        </pre>
-      </div>
+      {theme && (
+        <div className={styles.art}>
+          <ThemeLayer theme={theme} place="scene" />
+        </div>
+      )}
     </div>
   );
 }

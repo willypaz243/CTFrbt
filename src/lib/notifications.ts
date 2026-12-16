@@ -1,3 +1,25 @@
+export const ANNOUNCEMENT_COLOR = "#09fbd3";
+
+export interface Announcement {
+  id: string;
+  title: string;
+  content: string;
+  createdAt: string;
+}
+
+/**
+ * What to show of the announcements, newest first. Whoever arrives late only
+ * gets the last ones: the rest is in the list of announcements.
+ */
+export function unseenAnnouncements(
+  announcements: Announcement[],
+  seen: string[],
+  max = 3,
+): Announcement[] {
+  const recent = announcements.slice(0, max);
+  return recent.filter(({ id }) => !seen.includes(id));
+}
+
 export type NotificationType = "freeze-warning" | "announcement";
 
 export interface BaseNotification {
@@ -63,11 +85,11 @@ export function createFreezeWarningNotification(
   minutesRemaining: number,
   freezeAt: number,
 ): FreezeWarningNotification {
-  const id = `freeze-${freezeAt}`;
+  const id = `freeze-${minutesRemaining > 0 ? "soon" : "now"}-${freezeAt}`;
   const message =
     minutesRemaining > 0
-      ? `Scoreboard will freeze in ${minutesRemaining} minute${minutesRemaining !== 1 ? "s" : ""}`
-      : "Scoreboard frozen — only admins see real-time updates";
+      ? `La clasificación se congelará en ${minutesRemaining} minuto${minutesRemaining !== 1 ? "s" : ""}`
+      : "Clasificación congelada: solo los administradores ven los cambios";
 
   return {
     id,
@@ -81,12 +103,9 @@ export function createFreezeWarningNotification(
   };
 }
 
-export function createAnnouncementNotification(announcement: {
-  id: string;
-  title: string;
-  content: string;
-  createdAt: string;
-}): AnnouncementNotification {
+export function createAnnouncementNotification(
+  announcement: Announcement,
+): AnnouncementNotification {
   return {
     id: `announcement-${announcement.id}`,
     type: "announcement",
@@ -95,7 +114,7 @@ export function createAnnouncementNotification(announcement: {
     message: announcement.title,
     timestamp: new Date(announcement.createdAt).getTime(),
     autoHide: true,
-    autoHideDelay: 10_000,
+    autoHideDelay: 10_000 + announcement.content.length * 60, // time to read
     announcementId: announcement.id,
   };
 }

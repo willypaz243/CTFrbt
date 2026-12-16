@@ -7,6 +7,10 @@ import { authOptions } from "@/lib/auth";
 import { getOrSet, CACHE_KEYS } from "@/lib/cache";
 
 const LEADERBOARD_TTL_MS = 10_000; // 10 seconds
+const CHARTED = 10; // teams whose score over time is sent, besides one's own
+
+/** When, in milliseconds, and the total from then on. */
+type ScoreChange = [at: number, total: number];
 
 // GET /api/leaderboard — Get team rankings
 export async function GET() {
@@ -35,12 +39,12 @@ export async function GET() {
     ? CACHE_KEYS.LEADERBOARD_FROZEN
     : CACHE_KEYS.LEADERBOARD;
 
-  const rankedTeams = await getOrSet(
+  const { rankedTeams, changes } = await getOrSet(
     cacheKey,
     isFrozen ? 86_400_000 : LEADERBOARD_TTL_MS, // Frozen: 24h (effectively permanent until restart)
     async () => {
       const individual = (await getEventMode()) === "INDIVIDUAL";
-      const [teams, correctSubs, multiFlagChallenges, lastGains] =
+      const [teams, correctSubs, multiFlagChallenges, pointChanges] =
         await Promise.all([
           prisma.team.findMany({
             // Individual: admins do not compete and abandoned units stay hidden.
@@ -57,17 +61,29 @@ export async function GET() {
             where: { multipleFlags: true },
             select: { id: true, _count: { select: { flags: true } } },
           }),
-          prisma.teamPointHistory.groupBy({
-            by: ["teamId"],
-            where: { points: { gt: 0 } },
-            _max: { createdAt: true },
+          prisma.teamPointHistory.findMany({
+            where: isFrozen ? { createdAt: { lte: freezeAt } } : {},
+            orderBy: { createdAt: "asc" },
+            select: {
+              teamId: true,
+              points: true,
+              totalPoints: true,
+              createdAt: true,
+            },
           }),
         ]);
 
+      const changes = new Map<string, ScoreChange[]>();
+      const lastGainAt = new Map<string, number>();
+      for (const { teamId, points, totalPoints, createdAt } of pointChanges) {
+        const at = createdAt.getTime();
+        const own = changes.get(teamId) ?? [];
+        own.push([at, totalPoints]);
+        changes.set(teamId, own);
+        if (points > 0) lastGainAt.set(teamId, at);
+      }
+
       // Same score: whoever got there first goes above.
-      const lastGainAt = new Map(
-        lastGains.map((g) => [g.teamId, g._max.createdAt?.getTime() ?? 0]),
-      );
       const ranked = [...teams].sort(
         (a, b) =>
           b.score - a.score ||
@@ -110,7 +126,7 @@ export async function GET() {
         solveCountByTeam.set(teamId, solved);
       }
 
-      return ranked.map((team, index) => ({
+      const rankedTeams = ranked.map((team, index) => ({
         rank: index + 1,
         id: team.id,
         name: team.name,
@@ -120,6 +136,7 @@ export async function GET() {
         memberCount: team._count.members,
         solveCount: solveCountByTeam.get(team.id) ?? 0,
       }));
+      return { rankedTeams, changes };
     },
   );
 
@@ -129,5 +146,18 @@ export async function GET() {
       rankedTeams.find((t) => t.id === session.user.teamId) || null;
   }
 
-  return NextResponse.json({ teams: rankedTeams, currentUserTeam, isFrozen });
+  const charted = new Set(rankedTeams.slice(0, CHARTED));
+  if (currentUserTeam) charted.add(currentUserTeam);
+  const history = Object.fromEntries(
+    [...charted].map(({ id }) => [id, changes.get(id) ?? []]),
+  );
+  const until = isFrozen ? freezeAt : endTime && endTime < now ? endTime : now;
+
+  return NextResponse.json({
+    teams: rankedTeams,
+    currentUserTeam,
+    isFrozen,
+    history,
+    until: until.getTime(),
+  });
 }

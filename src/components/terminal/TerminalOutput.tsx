@@ -24,6 +24,12 @@ export default function TerminalOutput() {
   const pending = isProcessing && lastBlock?.type === "command";
   const target = anchorId ? `top:${anchorId}` : `end:${lastBlock?.id ?? ""}`;
 
+  // Only what the last command shows keeps the flickering glow: in a long
+  // history, animating every old line takes most of the processor.
+  const currentFrom = anchorId
+    ? history.findIndex((block) => block.id === anchorId)
+    : history.findLastIndex((block) => block.type === "command");
+
   // Leaves just enough room below a short view for it to reach the top. As
   // the view loads and grows the spacer shrinks, so the position is stable.
   const updateSpacer = useCallback(() => {
@@ -76,9 +82,10 @@ export default function TerminalOutput() {
         style={{ padding: PADDING, height: "100%", overflowY: "auto" }}
       >
         <div ref={contentRef}>
-          {history.map((block) => (
+          {history.map((block, i) => (
             <div
               key={block.id}
+              className={i < currentFrom ? "past-output" : undefined}
               ref={block.id === anchorId ? anchorRef : undefined}
               style={{
                 marginBottom: block.type === "command" ? "5px" : "15px",

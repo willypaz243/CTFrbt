@@ -1,7 +1,15 @@
 "use client";
 
 import { serverMessage } from "@/lib/server-messages";
-import { useState, useEffect, useCallback, useSyncExternalStore } from "react";
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 import toast from "react-hot-toast";
 import ExpiryCountdown from "@/components/ExpiryCountdown";
 import { hostPortFromUrl } from "@/lib/host-port";
@@ -10,14 +18,21 @@ import {
   markSolved,
   subscribeSolved,
 } from "@/lib/terminal/solved";
+import { celebrate } from "@/lib/celebration";
+import { fetchCached } from "@/lib/terminal/cache";
+import { categoryColor } from "@/lib/art/challenge-look";
 import {
-  FiDownload,
-  FiLock,
-  FiCheck,
-  FiHelpCircle,
-  FiPlay,
-  FiSquare,
-} from "react-icons/fi";
+  GROW_MS,
+  createEntrance,
+  prefersStill,
+  type Entrance,
+} from "@/lib/terminal/entrance";
+import { useFolded } from "@/lib/terminal/useFolded";
+import ArtFrame from "@/components/ui/ArtFrame";
+import effects from "@/components/ui/effects.module.css";
+import ChallengeText from "./ChallengeText";
+import styles from "./ChallengeView.module.css";
+import { FiDownload, FiLock, FiCheck, FiPlay, FiSquare } from "react-icons/fi";
 
 export interface ChallengeFile {
   id: string;
@@ -63,6 +78,8 @@ export interface ChallengeData {
   multipleFlags: boolean;
   link: string | null;
   files: ChallengeFile[];
+  /** Made for each person, and this one does not have theirs yet. */
+  isWaiting?: boolean;
   // Dynamic challenge (#5): absent/undefined on static challenges.
   isDynamic?: boolean;
   buildState?: string | null;
@@ -77,9 +94,11 @@ export interface ChallengeData {
  */
 function InstancePanel({
   challenge,
+  visible,
   onRefresh,
 }: {
   challenge: ChallengeData;
+  visible: boolean;
   onRefresh: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -131,6 +150,12 @@ function InstancePanel({
   useEffect(() => {
     setLive(challenge.instance ?? null);
   }, [challenge.instance]);
+
+  // `challenge` is a copy from when it was opened: after hiding the terminal
+  // or unfolding the view, ask for the state it has now.
+  useEffect(() => {
+    if (visible) void poll();
+  }, [visible, poll]);
 
   const start = async () => {
     setBusy(true);
@@ -194,13 +219,7 @@ function InstancePanel({
   }, [state]);
 
   return (
-    <div
-      style={{
-        marginBottom: "24px",
-        padding: "12px",
-        border: "1px solid var(--border)",
-      }}
-    >
+    <div>
       <div
         style={{
           display: "flex",
@@ -218,7 +237,7 @@ function InstancePanel({
             color: "var(--fg-dim)",
           }}
         >
-          Your instance
+          Instancia
         </span>
         <span
           style={{
@@ -268,7 +287,18 @@ function InstancePanel({
               color: "var(--fg-muted)",
             }}
           >
-            {hostPortFromUrl(live.accessUrl)}
+            {live.containerPort === 22 ? (
+              hostPortFromUrl(live.accessUrl)
+            ) : (
+              <a
+                href={live.accessUrl}
+                target="_blank"
+                rel="noreferrer"
+                style={{ color: "var(--accent)", textDecoration: "underline" }}
+              >
+                {hostPortFromUrl(live.accessUrl)}
+              </a>
+            )}
             {live.containerPort === 22 && live.sshUser && live.sshPass && (
               <span style={{ color: "var(--fg-dim)" }}>
                 — {live.sshUser} / {live.sshPass}
@@ -299,7 +329,7 @@ function InstancePanel({
               }}
             >
               <FiSquare size={12} />
-              {busy ? "..." : "Stop"}
+              {busy ? "..." : "Detener"}
             </button>
           ) : (
             <button
@@ -314,7 +344,7 @@ function InstancePanel({
               }}
             >
               <FiPlay size={12} />
-              {busy ? "..." : "Start instance"}
+              {busy ? "..." : "Iniciar"}
             </button>
           )}
         </span>
@@ -336,13 +366,20 @@ function InstancePanel({
   );
 }
 
+type Pane = "flag" | "files" | "hints";
+
 export default function ChallengeView({
   challenge,
+  artPath,
+  entrance,
   onSolved,
   hasTeam,
   onInstanceChanged,
 }: {
   challenge: ChallengeData;
+  /** Outline of the drawing this challenge was given. */
+  artPath: string;
+  entrance: Entrance;
   onSolved?: () => void;
   /** Players without a team don't see the instance panel (#5). */
   hasTeam?: boolean;
@@ -353,14 +390,48 @@ export default function ChallengeView({
   const [submitting, setSubmitting] = useState(false);
   const [hints, setHints] = useState<HintData[]>([]);
   const [hintsLoaded, setHintsLoaded] = useState(false);
-  const [showHints, setShowHints] = useState(false);
+  // Paid hint waiting for a second click: buying it cannot be undone.
+  const [confirmingHint, setConfirmingHint] = useState<string | null>(null);
+  const [pane, setPane] = useState<Pane>("flag");
+  const [folded, fold] = useFolded(entrance);
+  const [isLong, setIsLong] = useState(false);
+  const [readAll, setReadAll] = useState(false);
+  const textRef = useRef<HTMLDivElement>(null);
+  const [animated] = useState(() => !entrance.played && !prefersStill());
+  const rootRef = useRef<HTMLElement>(null);
+  const color = categoryColor(challenge.category);
   const solvedNow = useSyncExternalStore(
     subscribeSolved,
     () => isSolvedNow(challenge.id),
     () => false,
   );
   // One accepted flag does not complete a multi-flag challenge.
-  const solved = challenge.isSolved || (solvedNow && !challenge.multipleFlags);
+  const [flags, setFlags] = useState(challenge.flags);
+  const manyFlags = challenge.multipleFlags && flags.length > 0;
+  const foundFlags = flags.filter((f) => f.isSolved).length;
+  const solved = manyFlags
+    ? foundFlags === flags.length
+    : challenge.isSolved || solvedNow;
+
+  // `challenge` is a copy from when it was opened: ask which flags are found.
+  useEffect(() => {
+    if (!manyFlags) return;
+    const loadFlags = async () => {
+      try {
+        const data = (await fetchCached("/api/challenges")) as {
+          challengesByCategory?: Record<string, ChallengeData[]>;
+        };
+        const fresh = Object.values(data.challengesByCategory ?? {})
+          .flat()
+          .find((c) => c.id === challenge.id);
+        if (fresh) setFlags(fresh.flags);
+      } catch {
+        /* keep what is on screen */
+      }
+    };
+    void loadFlags();
+    return subscribeSolved(() => void loadFlags());
+  }, [manyFlags, challenge.id]);
 
   useEffect(() => {
     fetch("/api/game", { cache: "no-store" })
@@ -368,6 +439,45 @@ export default function ChallengeView({
       .then((data) => setFlagPrefix(data.gameConfig?.flagPrefix ?? "flag"))
       .catch(() => {});
   }, []);
+
+  // A long description must not push the flag field out of the screen.
+  useLayoutEffect(() => {
+    const text = textRef.current;
+    if (text) setIsLong(text.scrollHeight > text.clientHeight + 1);
+  }, [challenge.description]);
+
+  useLayoutEffect(() => {
+    entrance.played = true;
+    const root = rootRef.current;
+    if (!animated || !root) return;
+    const part = (name: string) =>
+      root.querySelector<HTMLElement>(`[data-part="${name}"]`);
+    const parts = (name: string) =>
+      root.querySelectorAll<HTMLElement>(`[data-part="${name}"]`);
+    const show = createEntrance(color);
+
+    show.framed(root, entrance);
+    const badge = part("badge");
+    if (badge) show.reveal(badge, GROW_MS + 80);
+    parts("step").forEach((step, i) =>
+      show.enter(step, GROW_MS + 110 + i * 50, { background: color }, 180),
+    );
+    const bar = part("bar");
+    if (bar) show.reveal(bar, GROW_MS + 160);
+    parts("text").forEach((text, i) =>
+      show.enter(text, GROW_MS + 350 + i * 50, {
+        transform: "translateX(-14px)",
+      }),
+    );
+    const instance = part("instance");
+    if (instance) show.reveal(instance, GROW_MS + 420);
+    parts("tile").forEach((tile, i) =>
+      show.reveal(tile, GROW_MS + 380 + i * 65),
+    );
+    const panes = part("panes");
+    if (panes) show.reveal(panes, GROW_MS + 600);
+    return show.cancel;
+  }, [animated, color, entrance]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -397,9 +507,9 @@ export default function ChallengeView({
         if (data.alreadySubmitted) {
           toast("Esa flag ya estaba registrada", { icon: "ℹ️" });
         } else {
-          toast.success(
-            `+${data.points} pts — ${data.message === "Correct!" ? "¡Correcto!" : data.message}`,
-          );
+          celebrate(data.points, manyFlags && foundFlags + 1 < flags.length);
+          // What the author wrote about the solution, if anything.
+          if (data.message !== "Correct!") toast.success(data.message);
         }
         onSolved?.();
         markSolved(challenge.id);
@@ -416,23 +526,26 @@ export default function ChallengeView({
   };
 
   const loadHints = async () => {
-    if (hintsLoaded) {
-      setShowHints(!showHints);
-      return;
-    }
+    if (hintsLoaded) return;
 
     try {
       const res = await fetch(`/api/hints?challengeId=${challenge.id}`);
       const data = await res.json();
+      if (!res.ok) {
+        toast.error(
+          serverMessage(data.error, "No se pudieron cargar las pistas"),
+        );
+        return;
+      }
       setHints(data.hints || []);
       setHintsLoaded(true);
-      setShowHints(true);
     } catch {
       toast.error("No se pudieron cargar las pistas");
     }
   };
 
   const purchaseHint = async (hintId: string) => {
+    setConfirmingHint(null);
     try {
       const res = await fetch("/api/hints", {
         method: "POST",
@@ -492,265 +605,280 @@ export default function ChallengeView({
     );
   }
 
+  const tiles: { id: Pane; label: string; detail: string }[] = [
+    {
+      id: "flag",
+      label: manyFlags ? "flags" : "flag",
+      detail: manyFlags
+        ? `${foundFlags} de ${flags.length}`
+        : solved
+          ? "resuelta"
+          : challenge.isWaiting
+            ? "en espera"
+            : "enviar",
+    },
+  ];
+  if (challenge.files.length > 0) {
+    tiles.push({
+      id: "files",
+      label: "archivos",
+      detail: String(challenge.files.length),
+    });
+  }
+  if (challenge.hintCount > 0) {
+    tiles.push({
+      id: "hints",
+      label: "pistas",
+      detail: String(challenge.hintCount),
+    });
+  }
+
+  const open = (id: Pane) => {
+    setPane(id);
+    if (id === "hints") void loadHints();
+  };
+
   return (
-    <div style={{ padding: "8px 0" }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "12px",
-          marginBottom: "4px",
-        }}
+    <div style={{ "--c": color } as CSSProperties}>
+      {folded && (
+        <button className={styles.folded} onClick={() => fold(false)}>
+          <i aria-hidden="true" />
+          {challenge.title} — abrir
+        </button>
+      )}
+      <section
+        ref={rootRef}
+        className={`${effects.still} ${styles.challenge}`}
+        hidden={folded}
+        aria-label={challenge.title}
       >
-        {solved && <FiCheck size={18} style={{ color: "var(--success)" }} />}
-        <h2 style={{ fontSize: "22px", fontWeight: 700 }}>{challenge.title}</h2>
-      </div>
+        <div className={styles.badge} data-part="badge">
+          {challenge.points}
+        </div>
 
-      <div
-        style={{
-          display: "flex",
-          gap: "16px",
-          fontSize: "12px",
-          color: "var(--fg-dim)",
-          marginBottom: "24px",
-        }}
-      >
-        <span>{challenge.points} pts</span>
-        <span>{challenge.difficulty}</span>
-        <span>{challenge.category}</span>
-        <span>
-          {challenge.solveCount} solve{challenge.solveCount !== 1 ? "s" : ""}
-        </span>
-      </div>
-
-      <div
-        style={{
-          marginBottom: "24px",
-          fontSize: "14px",
-          lineHeight: 1.7,
-          color: "var(--fg-muted)",
-          whiteSpace: "pre-wrap",
-        }}
-      >
-        {challenge.description}
-      </div>
-
-      {/* Team instance for dynamic challenges (#5) — static ones unchanged */}
-      {challenge.isDynamic && hasTeam && (
-        <InstancePanel
-          challenge={challenge}
-          onRefresh={onInstanceChanged ?? (() => {})}
+        <ArtFrame
+          path={artPath}
+          color={color}
+          size={168}
+          delay={animated ? GROW_MS + 70 : null}
         />
-      )}
 
-      {challenge.link && (
-        <div style={{ marginBottom: "20px" }}>
-          <a
-            href={challenge.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              color: "var(--accent)",
-              fontSize: "13px",
-              textDecoration: "underline",
-            }}
-          >
-            {challenge.link}
-          </a>
+        <div className={styles.steps} aria-hidden="true">
+          <i data-part="step" />
+          <i data-part="step" />
         </div>
-      )}
 
-      {challenge.files.length > 0 && (
-        <div style={{ marginBottom: "24px" }}>
-          <h3
-            style={{
-              fontSize: "12px",
-              color: "var(--fg-dim)",
-              textTransform: "uppercase",
-              letterSpacing: "1px",
-              marginBottom: "8px",
-            }}
-          >
-            Files
-          </h3>
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            {challenge.files.map((file) => (
-              <a
-                key={file.id}
-                href={`/api/files/${file.id}`}
-                download
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  padding: "8px 12px",
-                  border: "1px solid var(--border)",
-                  fontSize: "13px",
-                  color: "var(--fg-muted)",
-                  transition: "border-color 0.15s",
-                }}
-                onMouseEnter={(e) =>
-                  (e.currentTarget.style.borderColor = "var(--fg)")
-                }
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.borderColor = "var(--border)")
-                }
-              >
-                <FiDownload size={14} />
-                <span>{file.name}</span>
-                <span style={{ marginLeft: "auto", color: "var(--fg-dim)" }}>
-                  {formatSize(file.size)}
-                </span>
-              </a>
-            ))}
+        <div>
+          <div className={styles.bar} data-part="bar">
+            <h2>{challenge.title}</h2>
+            <button
+              className={styles.close}
+              onClick={() => fold(true)}
+              aria-label="Plegar el reto"
+              title="Plegar"
+            >
+              X
+            </button>
           </div>
-        </div>
-      )}
 
-      {/* Multi-flag progress */}
-      {challenge.multipleFlags && challenge.flags.length > 0 && (
-        <div style={{ marginBottom: "24px" }}>
-          <h3
-            style={{
-              fontSize: "12px",
-              color: "var(--fg-dim)",
-              textTransform: "uppercase",
-              letterSpacing: "1px",
-              marginBottom: "8px",
-            }}
-          >
-            Flags ({challenge.flags.filter((f) => f.isSolved).length}/
-            {challenge.flags.length})
-          </h3>
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            {challenge.flags.map((f, i) => (
-              <div
-                key={f.id}
-                style={{
-                  padding: "4px 10px",
-                  border: `1px solid ${f.isSolved ? "var(--success)" : "var(--border)"}`,
-                  fontSize: "12px",
-                  color: f.isSolved ? "var(--success)" : "var(--fg-dim)",
-                }}
+          <div className={styles.meta} data-part="text">
+            <span className={styles.category}>{challenge.category}</span>
+            <span>{challenge.points} pts</span>
+            <span>{challenge.difficulty}</span>
+            <span>
+              {challenge.solveCount} solve
+              {challenge.solveCount !== 1 ? "s" : ""}
+            </span>
+            {solved && (
+              <span className={styles.solved}>
+                <FiCheck size={14} /> resuelto
+              </span>
+            )}
+          </div>
+
+          <div className={styles.description} data-part="text">
+            <div
+              ref={textRef}
+              className={styles.text}
+              data-all={readAll}
+              data-long={isLong}
+            >
+              <ChallengeText text={challenge.description} />
+            </div>
+            {isLong && (
+              <button
+                className={styles.more}
+                aria-expanded={readAll}
+                onClick={() => setReadAll(!readAll)}
               >
-                Flag {i + 1} ({f.points}pts) {f.isSolved && "✓"}
+                {readAll ? "leer menos" : "leer todo"}
+              </button>
+            )}
+            {challenge.link && (
+              <div style={{ marginTop: "8px" }}>
+                <a
+                  href={challenge.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {challenge.link}
+                </a>
+              </div>
+            )}
+          </div>
+
+          {/* Team instance for dynamic challenges (#5), next to the flag field:
+              its address is needed while solving. */}
+          {challenge.isDynamic && (
+            <div className={styles.instance} data-part="instance">
+              {hasTeam ? (
+                <InstancePanel
+                  challenge={challenge}
+                  visible={!folded}
+                  onRefresh={onInstanceChanged ?? (() => {})}
+                />
+              ) : (
+                <span>
+                  Este reto usa una instancia y tu cuenta no tiene equipo. Si
+                  eres admin, pruébala desde el panel de administración.
+                </span>
+              )}
+            </div>
+          )}
+
+          <div className={styles.tiles} role="tablist">
+            {tiles.map((tile) => (
+              <div key={tile.id} className={styles.slot} data-part="tile">
+                <button
+                  role="tab"
+                  aria-selected={pane === tile.id}
+                  className={styles.tile}
+                  onClick={() => open(tile.id)}
+                >
+                  <span>{tile.label}</span>
+                  <small>{tile.detail}</small>
+                </button>
               </div>
             ))}
           </div>
-        </div>
-      )}
 
-      {/* Flag submission */}
-      {!solved && (
-        <form
-          onSubmit={handleSubmit}
-          style={{
-            display: "flex",
-            gap: "8px",
-            marginBottom: "20px",
-          }}
-        >
-          <input
-            type="text"
-            className="form-input"
-            value={flag}
-            onChange={(e) => setFlag(e.target.value)}
-            placeholder={`${flagPrefix}{...}`}
-            style={{ flex: 1 }}
-          />
-          <button
-            type="submit"
-            className="btn btn-primary"
-            disabled={submitting || !flag.trim()}
-            style={{ whiteSpace: "nowrap" }}
-          >
-            {submitting ? "..." : "Submit"}
-          </button>
-        </form>
-      )}
-
-      {/* Hints */}
-      {challenge.hintCount > 0 && (
-        <div>
-          <button
-            onClick={loadHints}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              background: "transparent",
-              border: "none",
-              color: "var(--fg-dim)",
-              fontSize: "13px",
-              cursor: "pointer",
-              padding: "4px 0",
-              fontFamily: "var(--font-mono)",
-            }}
-          >
-            <FiHelpCircle size={14} />
-            {showHints ? "Hide hints" : `Show hints (${challenge.hintCount})`}
-          </button>
-
-          {showHints && (
-            <div
-              style={{
-                marginTop: "12px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "8px",
-              }}
-            >
-              {hints.map((hint, i) => (
-                <div
-                  key={hint.id}
-                  style={{
-                    padding: "12px",
-                    border: "1px solid var(--border)",
-                    fontSize: "13px",
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      marginBottom: hint.purchased ? "8px" : "0",
-                    }}
+          <div className={styles.panes} data-part="panes">
+            <div hidden={pane !== "flag"}>
+              {manyFlags && (
+                <div className={styles.flags}>
+                  <p>
+                    Este reto tiene {flags.length} flags, envíalas de una en
+                    una. Encontraste {foundFlags}.
+                  </p>
+                  {flags.map((f, i) => (
+                    <span
+                      key={f.id}
+                      className={styles.flag}
+                      data-solved={f.isSolved}
+                    >
+                      Flag {i + 1}: {f.points} pts {f.isSolved && "✓"}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {solved ? (
+                <span className={styles.solved}>
+                  <FiCheck size={14} /> Ya resolviste este reto.
+                </span>
+              ) : challenge.isWaiting ? (
+                <p className={styles.waiting}>
+                  Tu archivo de este reto todavía no está listo. Avisa a un
+                  organizador para que te lo entregue.
+                </p>
+              ) : (
+                <form onSubmit={handleSubmit} className={styles.form}>
+                  <input
+                    type="text"
+                    className="form-input"
+                    value={flag}
+                    onChange={(e) => setFlag(e.target.value)}
+                    placeholder={`${flagPrefix}{...}`}
+                    aria-label="Flag"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                  <button
+                    type="submit"
+                    className={styles.submit}
+                    disabled={submitting || !flag.trim()}
                   >
-                    <span style={{ color: "var(--fg-dim)" }}>Hint {i + 1}</span>
-                    {hint.purchased ? (
-                      <span
-                        style={{ color: "var(--success)", fontSize: "11px" }}
-                      >
-                        Purchased
-                      </span>
-                    ) : (
-                      <button
-                        className="btn"
-                        style={{ fontSize: "11px", padding: "3px 10px" }}
-                        onClick={() => purchaseHint(hint.id)}
-                      >
-                        Unlock ({hint.cost > 0 ? `-${hint.cost} pts` : "Free"})
-                      </button>
+                    {submitting ? "..." : "Enviar"}
+                  </button>
+                </form>
+              )}
+            </div>
+
+            <div hidden={pane !== "files"}>
+              <div className={styles.list}>
+                {challenge.files.map((file) => (
+                  <a
+                    key={file.id}
+                    href={`/api/files/${file.id}`}
+                    download
+                    className={styles.row}
+                  >
+                    <FiDownload size={14} />
+                    <span>{file.name}</span>
+                    <span>{formatSize(file.size)}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            <div hidden={pane !== "hints"}>
+              <div className={styles.list}>
+                {!hintsLoaded && "Cargando pistas..."}
+                {hints.map((hint, i) => (
+                  <div key={hint.id}>
+                    <div className={styles.row}>
+                      <span>Pista {i + 1}</span>
+                      {hint.purchased ? (
+                        <span>comprada</span>
+                      ) : confirmingHint === hint.id ? (
+                        <span className={styles.confirm}>
+                          ¿Gastar {hint.cost} pts?
+                          <button
+                            className="btn"
+                            onClick={() => purchaseHint(hint.id)}
+                          >
+                            Sí
+                          </button>
+                          <button
+                            className="btn"
+                            onClick={() => setConfirmingHint(null)}
+                          >
+                            No
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          className="btn"
+                          style={{ fontSize: "11px", padding: "3px 10px" }}
+                          onClick={() =>
+                            hint.cost > 0
+                              ? setConfirmingHint(hint.id)
+                              : purchaseHint(hint.id)
+                          }
+                        >
+                          Ver ({hint.cost > 0 ? `-${hint.cost} pts` : "gratis"})
+                        </button>
+                      )}
+                    </div>
+                    {hint.purchased && hint.content && (
+                      <p className={styles.hint}>{hint.content}</p>
                     )}
                   </div>
-                  {hint.purchased && hint.content && (
-                    <p
-                      style={{
-                        color: "var(--fg-muted)",
-                        whiteSpace: "pre-wrap",
-                        lineHeight: 1.6,
-                      }}
-                    >
-                      {hint.content}
-                    </p>
-                  )}
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          )}
+          </div>
         </div>
-      )}
+      </section>
     </div>
   );
 }

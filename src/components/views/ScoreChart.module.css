@@ -1,0 +1,160 @@
+/* Lines take each player's color; the frame, the color of who is looking. */
+.chart {
+  position: relative;
+  height: var(--chart-height);
+  padding: 34px 46px 34px 48px;
+  border: 1px solid var(--c);
+  background: var(--halo) rgba(0, 0, 0, 0.72);
+  box-shadow: var(--fringe);
+}
+.chart * {
+  animation: none;
+}
+.empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--fg-muted);
+  font-size: 13px;
+  text-align: center;
+}
+.plot {
+  position: relative;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.score small,
+.time {
+  position: absolute;
+  color: #a8a8a8;
+  font-size: 11px;
+  line-height: 1;
+  text-shadow: none;
+  white-space: nowrap;
+}
+.score {
+  position: absolute;
+  inset: auto 0;
+  border-top: 1px dashed rgba(255, 255, 255, 0.11);
+}
+.score small {
+  right: 100%;
+  padding-right: 8px;
+  transform: translateY(-50%);
+}
+.time {
+  top: 100%;
+  padding-top: 8px;
+  transform: translateX(-50%);
+}
+.time::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 5px;
+  border-left: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+/* Cut a little outside, so the entrance can uncover it from the left. */
+.lines {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(-10px -20px);
+  pointer-events: none;
+}
+.lines svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.lines .joins {
+  left: 100%;
+  width: 18px;
+}
+.lines polyline {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2;
+  stroke-linejoin: miter;
+  vector-effect: non-scaling-stroke;
+}
+.lines polyline[data-mine="true"] {
+  stroke-width: 4;
+}
+/* Dots that fade downwards, like the shading of the drawings. */
+.ground {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, var(--c) 1px, transparent 1.4px) 0 0 / 6px
+    6px;
+  opacity: 0.6;
+  mask-image: linear-gradient(#000, transparent 90%);
+}
+
+.end {
+  position: absolute;
+  left: calc(100% + 16px);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  transform: translateY(-50%);
+  cursor: default;
+}
+.plot[data-focused="true"] :is(polyline, .end):not([data-on="true"]),
+.plot[data-focused="true"] .ground {
+  opacity: 0.14;
+}
+.plot[data-focused="true"] polyline[data-on="true"] {
+  stroke-width: 4;
+}
+
+.cross {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+}
+.reading {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  gap: 3px;
+  max-width: 210px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: #000;
+  font-size: 12px;
+  line-height: 1.3;
+  text-shadow: none;
+  pointer-events: none;
+}
+.reading * {
+  text-shadow: none;
+}
+.reading span {
+  display: grid;
+  grid-template-columns: 12px 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+.reading span i {
+  height: 3px;
+  background: var(--c);
+}
+.reading strong {
+  text-align: right;
+}
+.reading em {
+  overflow: hidden;
+  color: #a8a8a8;
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

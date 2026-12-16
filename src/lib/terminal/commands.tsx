@@ -5,9 +5,19 @@ import ChallengeView, { ChallengeData } from "@/components/ChallengeView";
 import { Session } from "next-auth";
 import { ScoreboardView } from "@/components/views/ScoreboardView";
 import { RulesView } from "@/components/views/RulesView";
-import { TeamView } from "@/components/views/TeamView";
+import { AnnouncementsView } from "@/components/views/AnnouncementsView";
+import type { Announcement } from "@/lib/notifications";
+import { challengeArtPaths } from "@/lib/art/challenge-look";
+import { foldViews, newEntrance } from "./entrance";
+import { loadProfile } from "./profile";
+import { loadRules } from "./rules";
+import { loadScoreboard } from "./scoreboard";
+import { loadIconPath, loadIcons } from "@/lib/art/gi-icons";
+import { ProfileView } from "@/components/views/ProfileView";
 import { CategoryView } from "@/components/views/CategoryView";
 import TeamIcon from "@/components/ui/TeamIcon";
+import { celebrate } from "@/lib/celebration";
+import { NO_MOTION, replayIntro } from "@/lib/intro/replay";
 import { fetchCached, invalidateCache } from "./cache";
 import {
   complete,
@@ -143,6 +153,10 @@ export const COMMAND_REGISTRY: Record<string, CommandHandler> = {
             retos disponibles
           </li>
           <li>
+            <span style={{ color: "var(--fg)" }}>intro</span> - Repite la
+            entrada
+          </li>
+          <li>
             <span style={{ color: "var(--fg)" }}>logout</span> - Cierra la
             sesión
           </li>
@@ -179,8 +193,12 @@ export const COMMAND_REGISTRY: Record<string, CommandHandler> = {
             reglas
           </li>
           <li>
-            <span style={{ color: "var(--fg)" }}>team</span> - Muestra tu equipo
-            (el líder puede cambiar icono y color)
+            <span style={{ color: "var(--fg)" }}>anuncios</span> - Muestra los
+            avisos de los organizadores
+          </li>
+          <li>
+            <span style={{ color: "var(--fg)" }}>perfil</span> - Muestra tus
+            puntos y tu logo, y deja cambiarlo
           </li>
           <li>
             <span style={{ color: "var(--fg)" }}>
@@ -322,57 +340,9 @@ export const COMMAND_REGISTRY: Record<string, CommandHandler> = {
     if (!found) return;
     const targetPath = found.path;
 
-    if (targetPath === "~/rules.txt") {
-      try {
-        const data = (await fetchCached("/api/rules")) as { rules?: string };
-        appendOutput(
-          <div style={{ whiteSpace: "pre-wrap" }}>
-            {data.rules || "Todavía no hay reglas publicadas."}
-          </div>,
-          "view",
-        );
-      } catch {
-        appendOutput("No se pudieron leer las reglas.", "error");
-      }
-      return;
-    }
-
-    if (targetPath === "~/announcements.txt") {
-      try {
-        const data = (await fetchCached("/api/announcements")) as {
-          announcements?: {
-            id: string;
-            title: string;
-            content: string;
-            createdAt: string;
-          }[];
-        };
-        const announcements = data.announcements ?? [];
-        if (announcements.length === 0) {
-          appendOutput("Todavía no hay anuncios.");
-          return;
-        }
-        appendOutput(
-          <div style={{ maxWidth: "700px" }}>
-            {announcements.map((a) => (
-              <div key={a.id} style={{ marginBottom: "18px" }}>
-                <div style={{ color: "var(--neon-cyan)" }}>{a.title}</div>
-                <div style={{ color: "var(--fg-dim)", fontSize: "12px" }}>
-                  {new Date(a.createdAt).toLocaleString()}
-                </div>
-                <div style={{ whiteSpace: "pre-wrap", marginTop: "4px" }}>
-                  {a.content}
-                </div>
-              </div>
-            ))}
-          </div>,
-          "view",
-        );
-      } catch {
-        appendOutput("No se pudieron leer los anuncios.", "error");
-      }
-      return;
-    }
+    if (targetPath === "~/rules.txt") return COMMAND_REGISTRY.rules([], ctx);
+    if (targetPath === "~/announcements.txt")
+      return COMMAND_REGISTRY.anuncios([], ctx);
 
     if (targetPath.startsWith("~/challenges/")) {
       const fileName = targetPath.slice(targetPath.lastIndexOf("/") + 1);
@@ -383,15 +353,25 @@ export const COMMAND_REGISTRY: Record<string, CommandHandler> = {
           .flat()
           .find((c) => c.id === challengeId);
         if (!challenge) return;
+        const { default: icons } =
+          await import("@/lib/art/challenge-icons.json");
 
+        foldViews();
         appendOutput(
           <div style={{ margin: "16px 0" }}>
             <ChallengeView
               challenge={challenge}
+              artPath={
+                challengeArtPaths(data.challengesByCategory, icons)[
+                  challenge.id
+                ]
+              }
+              entrance={newEntrance()}
               hasTeam={data.hasTeam}
               onSolved={() => {
                 invalidateCache("/api/challenges");
                 invalidateCache("/api/leaderboard");
+                invalidateCache("/api/teams");
               }}
               onInstanceChanged={() => {
                 invalidateCache("/api/challenges");
@@ -440,6 +420,11 @@ export const COMMAND_REGISTRY: Record<string, CommandHandler> = {
     }
   },
 
+  intro: (args, { appendOutput }) => {
+    if (replayIntro()) return;
+    appendOutput(NO_MOTION, "system");
+  },
+
   logout: async (args, { appendOutput }) => {
     const { signOut } = await import("next-auth/react");
     appendOutput("Cerrando sesión...");
@@ -448,17 +433,88 @@ export const COMMAND_REGISTRY: Record<string, CommandHandler> = {
     window.location.href = "/";
   },
 
-  scoreboard: (args, { appendOutput }) => {
-    appendOutput(<ScoreboardView />, "view");
+  scoreboard: async (args, { appendOutput }) => {
+    try {
+      const board = await loadScoreboard();
+      // Ready before it comes in; without the logos it still opens.
+      await loadIcons().catch(() => {});
+      foldViews();
+      appendOutput(
+        <div style={{ margin: "16px 0" }}>
+          <ScoreboardView
+            initial={board}
+            entrance={newEntrance("next-command")}
+          />
+        </div>,
+        "view",
+      );
+    } catch {
+      appendOutput("No se pudo cargar la clasificación.", "error");
+    }
   },
 
-  rules: (args, { appendOutput }) => {
-    appendOutput(<RulesView />, "view");
+  rules: async (args, { appendOutput }) => {
+    try {
+      const text = await loadRules();
+      foldViews();
+      appendOutput(
+        <div style={{ margin: "16px 0" }}>
+          <RulesView text={text} entrance={newEntrance("next-command")} />
+        </div>,
+        "view",
+      );
+    } catch {
+      appendOutput("No se pudieron cargar las reglas.", "error");
+    }
   },
 
-  team: (args, { appendOutput }) => {
-    appendOutput(<TeamView />, "view");
+  anuncios: async (args, { appendOutput }) => {
+    try {
+      const { announcements = [] } = (await fetchCached(
+        "/api/announcements",
+      )) as { announcements?: Announcement[] };
+      foldViews();
+      appendOutput(
+        <div style={{ margin: "16px 0" }}>
+          <AnnouncementsView
+            announcements={announcements}
+            entrance={newEntrance("next-command")}
+          />
+        </div>,
+        "view",
+      );
+    } catch {
+      appendOutput("No se pudieron cargar los anuncios.", "error");
+    }
   },
+
+  perfil: async (args, { appendOutput, session }) => {
+    if (!session?.user) {
+      appendOutput("Inicia sesión para ver tu perfil.", "error");
+      return;
+    }
+    try {
+      const profile = await loadProfile(session.user.isAdmin === true);
+      // Without its drawing the profile still opens, and asks for it again.
+      const path = await loadIconPath(profile.logo.icon).catch(() => "");
+      foldViews();
+      appendOutput(
+        <div style={{ margin: "16px 0" }}>
+          <ProfileView
+            initial={profile}
+            initialPath={path}
+            entrance={newEntrance("next-command")}
+          />
+        </div>,
+        "view",
+      );
+    } catch {
+      appendOutput("No se pudo leer tu perfil.", "error");
+    }
+  },
+
+  /** The name it had before; the event may still be played in teams. */
+  team: (args, ctx) => COMMAND_REGISTRY.perfil(args, ctx),
 
   passwd: async (args, ctx) => {
     if (!ctx.session?.user) {
@@ -674,7 +730,9 @@ export const COMMAND_REGISTRY: Record<string, CommandHandler> = {
         );
         invalidateCache("/api/challenges");
         invalidateCache("/api/leaderboard");
+        invalidateCache("/api/teams");
         markSolved(challengeId);
+        if (!data.alreadySubmitted) celebrate(data.points);
       } else {
         ctx.appendOutput(
           <div style={{ color: "var(--neon-amber)" }}>

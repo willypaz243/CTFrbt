@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PARTICLE_COUNT, particleStyle } from "./loaderParticles";
 
 interface Particle {
   id: number;
@@ -10,24 +11,25 @@ interface Particle {
   speedX: number;
   speedY: number;
   opacity: number;
+  color: string;
 }
-
-const TERMINAL_CHARS = "█▓▒░■▲▼◆●○◇→←↑↓↖↗↘↙♣♦♥♠♫☼►◄↻↺∴∵§¶†‡•‣⁂⁎⁑⁕";
 
 export default function LoadingSpinner4() {
   const [particles, setParticles] = useState<Particle[]>([]);
 
   useEffect(() => {
     // Generate terminal-style particles close to the logo
+    const style = particleStyle();
     const newParticles: Particle[] = [];
-    for (let i = 0; i < 15; i++) {
-      const angle = (i / 15) * Math.PI * 2;
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      const angle = (i / PARTICLE_COUNT) * Math.PI * 2;
       const radius = 30 + Math.random() * 15;
       newParticles.push({
         id: i,
         x: 50 + (Math.cos(angle) * radius) / 2,
         y: 50 + (Math.sin(angle) * radius) / 2,
-        char: TERMINAL_CHARS[Math.floor(Math.random() * TERMINAL_CHARS.length)],
+        char: style.char(),
+        color: style.color(),
         speedX: (Math.random() - 0.5) * 2,
         speedY: (Math.random() - 0.5) * 2,
         opacity: Math.random() * 0.5 + 0.2,
@@ -42,9 +44,7 @@ export default function LoadingSpinner4() {
           ...p,
           x: p.x + p.speedX * 1,
           y: p.y + p.speedY * 1,
-          char: TERMINAL_CHARS[
-            Math.floor(Math.random() * TERMINAL_CHARS.length)
-          ],
+          char: style.char(),
           opacity: Math.random() * 0.5 + 0.2,
         })),
       );
@@ -78,7 +78,7 @@ export default function LoadingSpinner4() {
             top: `${p.y}%`,
             fontSize: "10px",
             fontFamily: "var(--font-mono)",
-            color: "#ffffff",
+            color: p.color,
             opacity: p.opacity,
             pointerEvents: "none",
             userSelect: "none",

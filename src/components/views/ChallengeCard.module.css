@@ -1,0 +1,139 @@
+.card {
+  --lines: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.16) 0 1px,
+    transparent 1px 3px
+  );
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  min-height: 90px;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.6);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+:global(.crt-scanlines-disabled) .card {
+  --lines: none;
+}
+/* The glow stays still: a full category is a lot of text to animate. */
+.card * {
+  animation: none;
+}
+
+.art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-right: 1px solid var(--border);
+}
+.art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--lines);
+}
+.art canvas {
+  width: 72px;
+  height: 72px;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+}
+.title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.title span {
+  min-width: 0;
+  padding: 7px 10px;
+  overflow-wrap: anywhere;
+}
+.title b {
+  padding: 5px 8px;
+  background: var(--lines) var(--c);
+  color: #000;
+  font-size: 12px;
+  text-shadow: none;
+}
+.card:not(:disabled):is(:hover, :focus-visible) {
+  border-color: var(--c);
+}
+.card:not(:disabled):is(:hover, :focus-visible) .title {
+  background: var(--lines) #e9e9e9;
+}
+.card:not(:disabled):is(:hover, :focus-visible) .title span {
+  color: #000;
+  text-shadow: none;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 0 10px 8px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.level {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.level i {
+  width: 7px;
+  height: 7px;
+  background: var(--border);
+}
+.level i[data-on="true"] {
+  background: var(--c);
+}
+.level span {
+  margin-left: 5px;
+}
+.state {
+  margin-left: auto;
+  color: var(--fg);
+}
+
+.card[data-solved="true"] {
+  border-color: var(--success);
+}
+.card[data-solved="true"] .state {
+  color: var(--success);
+}
+.card:disabled {
+  color: var(--fg-dim);
+  cursor: not-allowed;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 10px;
+}
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.progress i {
+  width: 14px;
+  height: 8px;
+  background: var(--border);
+  animation: none;
+}
+.progress i[data-on="true"] {
+  background: var(--c);
+}

@@ -1,7 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
-import { signOut } from "next-auth/react";
+import Link from "next/link";
+import { signOut, useSession } from "next-auth/react";
 import { useEventState } from "./EventState";
+import type { ThemeName } from "@/themes";
+import ThemeLayer from "@/themes/ThemeLayer";
+import effects from "../ui/effects.module.css";
 import styles from "./EventPause.module.css";
 
 function PauseCountdown({ deadline }: { deadline: string }) {
@@ -41,7 +45,6 @@ function PauseCountdown({ deadline }: { deadline: string }) {
 
   return (
     <div className={styles.countdown}>
-      <p className={styles.note}>SE REANUDA EN</p>
       <div
         className={styles.digits}
         role="timer"
@@ -57,8 +60,13 @@ function PauseCountdown({ deadline }: { deadline: string }) {
   );
 }
 
-export default function EventPauseScreen() {
+export default function EventPauseScreen({
+  theme,
+}: {
+  theme: ThemeName | null;
+}) {
   const { config, ready, refresh } = useEventState();
+  const { data: session } = useSession();
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState("");
   const checkStatus = async () => {
@@ -72,38 +80,35 @@ export default function EventPauseScreen() {
     );
     setChecking(false);
   };
+  const until = ready ? config?.pausedUntil : null;
   return (
-    <div className={styles.screen}>
-      <div className={styles.panel}>
-        <p className={styles.label}>CTFrbt / EVENT STATUS</p>
-        {ready && (
-          <pre className={styles.tree} aria-hidden="true">
-            {"   *\n  /\\\n /__\\\n/____\\\n  ||"}
-          </pre>
-        )}
-        <h1>{ready ? "EVENT PAUSED" : "CONNECTING…"}</h1>
+    <div className={`${effects.still} ${styles.screen}`} data-ready={ready}>
+      {theme && (
+        <div className={styles.art}>
+          <ThemeLayer theme={theme} place="scene" />
+        </div>
+      )}
+      <section className={styles.panel}>
+        <h1>{ready ? "Evento en pausa" : "Conectando…"}</h1>
+        {until && <PauseCountdown deadline={until} />}
         <p>
           {ready
-            ? "Tómate un descanso. Los retos y los envíos no están disponibles por ahora."
+            ? "Tómate un descanso. Los retos y los envíos vuelven al terminar la pausa."
             : "Comprobando el estado de la competencia."}
         </p>
-        {ready && config?.pausedUntil && (
-          <PauseCountdown deadline={config.pausedUntil} />
-        )}
-        {ready && config?.pausedUntil && (
+        {until && (
           <p>
             Se reanuda a las{" "}
             <strong>
-              {new Date(config.pausedUntil).toLocaleTimeString([], {
+              {new Date(until).toLocaleTimeString([], {
                 hour: "2-digit",
                 minute: "2-digit",
                 hour12: false,
               })}
-            </strong>{" "}
-            (tu hora local)
+            </strong>
+            . Esta pantalla se actualiza sola.
           </p>
         )}
-        <p className={styles.note}>Esta pantalla se actualiza sola.</p>
         {message && <p role="status">{message}</p>}
         <div className={styles.actions}>
           <button
@@ -113,14 +118,20 @@ export default function EventPauseScreen() {
           >
             {checking ? "Comprobando…" : "Comprobar estado"}
           </button>
-          <button
-            className="btn"
-            onClick={() => void signOut({ callbackUrl: "/auth/signin" })}
-          >
-            Cerrar sesión
-          </button>
+          {session?.user ? (
+            <button
+              className="btn"
+              onClick={() => void signOut({ callbackUrl: "/auth/signin" })}
+            >
+              Cerrar sesión
+            </button>
+          ) : (
+            <Link href="/auth/signin" className="btn">
+              Entrar
+            </Link>
+          )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

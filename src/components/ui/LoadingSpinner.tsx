@@ -6,16 +6,13 @@ import LoadingSpinner2 from "./LoadingSpinner2";
 import LoadingSpinner3 from "./LoadingSpinner3";
 import LoadingSpinner4 from "./LoadingSpinner4";
 import styles from "./LoadingSpinner.module.css";
+import { takeLoader } from "./loaderChoice";
 
 export default function LoadingSpinner() {
   const [spinner, setSpinner] = useState<number | null>(null);
 
   useEffect(() => {
-    const rand = Math.random();
-    if (rand < 0.25) setSpinner(0);
-    else if (rand < 0.5) setSpinner(1);
-    else if (rand < 0.75) setSpinner(2);
-    else setSpinner(3);
+    setSpinner(takeLoader());
   }, []);
 
   // The stage is there from the start, so nothing jumps when one is chosen.

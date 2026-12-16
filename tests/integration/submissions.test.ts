@@ -4,6 +4,7 @@ vi.mock("next-auth", () => ({
 
 import { describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/submissions/route";
+import { GET as listChallenges } from "@/app/api/challenges/route";
 import { RATE_LIMIT_MS } from "@/lib/rate-limit";
 import { prisma } from "../helpers/db";
 import { getServerSession } from "next-auth";
@@ -12,10 +13,49 @@ import {
   createChallenge,
   createMultiFlagChallenge,
   createUserWithTeam,
+  mockSession,
   setGameConfig,
 } from "../helpers/factories";
 
 describe("POST /api/submissions", () => {
+  it("lists a multi-flag challenge as solved only with every flag", async () => {
+    const { user, team } = await createUserWithTeam();
+    const challenge = await createMultiFlagChallenge([
+      { flag: "flag{a}", points: 25 },
+      { flag: "flag{b}", points: 50 },
+    ]);
+    mockSession({ id: user.id, teamId: team.id });
+    await setGameConfig(
+      new Date(Date.now() - 60 * 60 * 1000),
+      new Date(Date.now() + 60 * 60 * 1000),
+    );
+    const flags = await prisma.challengeFlag.findMany({
+      where: { challengeId: challenge.id },
+    });
+    const find = (flag: { id: string; flag: string }) =>
+      prisma.submission.create({
+        data: {
+          flag: flag.flag,
+          flagId: flag.id,
+          isCorrect: true,
+          userId: user.id,
+          teamId: team.id,
+          challengeId: challenge.id,
+        },
+      });
+    const listed = async () => {
+      const body = await (await listChallenges()).json();
+      return body.challengesByCategory[challenge.category].find(
+        (c: { id: string }) => c.id === challenge.id,
+      );
+    };
+
+    await find(flags[0]);
+    expect(await listed()).toMatchObject({ points: 75, isSolved: false });
+    await find(flags[1]);
+    expect(await listed()).toMatchObject({ points: 75, isSolved: true });
+  });
+
   it("creates score for a correct single flag", async () => {
     const { user, team } = await createUserWithTeam();
     const challenge = await createChallenge();

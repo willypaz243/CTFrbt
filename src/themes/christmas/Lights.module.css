@@ -1,0 +1,61 @@
+.lights,
+.hat {
+  display: none;
+}
+:global([data-theme="christmas"]) .lights {
+  display: grid;
+  height: 30px;
+  overflow: hidden;
+  color: #5f9470;
+  font-size: 13px;
+  line-height: 15px;
+  white-space: pre;
+  pointer-events: none;
+}
+:global([data-theme="christmas"]) .hat {
+  display: block;
+  position: absolute;
+  left: -16px;
+  top: -25px;
+  width: 44px;
+  transform: rotate(-14deg);
+}
+
+.lights span {
+  grid-area: 1 / 1;
+  text-shadow: none;
+  animation: none;
+}
+/* Each color turns off for a moment in its own turn: four changes per lap. */
+.lights span:not(:first-child) {
+  padding-top: 11px;
+  font-weight: 700;
+  text-shadow: 0 0 7px currentColor;
+  animation: twinkle 6s steps(1) infinite;
+}
+:global([data-away]) .lights span {
+  animation-play-state: paused;
+}
+.lights .red {
+  color: #ee2b3c;
+}
+.lights .gold {
+  color: #f2c94c;
+  animation-delay: -1.5s !important;
+}
+.lights .green {
+  color: #35c46a;
+  animation-delay: -3s !important;
+}
+.lights .white {
+  color: #ffffff;
+  animation-delay: -4.5s !important;
+}
+@keyframes twinkle {
+  0% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 0.3;
+  }
+}

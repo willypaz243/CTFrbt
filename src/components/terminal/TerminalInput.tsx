@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { HOST_NAME } from "@/lib/brand";
 import { useTerminal } from "@/lib/terminal/TerminalContext";
 import { useSession } from "next-auth/react";
+import { useIntroPhase } from "../Intro";
 
 export default function TerminalInput() {
   const { state, submitInput, appendOutput } = useTerminal();
@@ -38,6 +40,13 @@ export default function TerminalInput() {
     return () => document.removeEventListener("click", handleGlobalClick);
   }, []);
 
+  // The entry hides the window, and nothing hidden can have the focus.
+  const introPhase = useIntroPhase();
+  useEffect(() => {
+    if (introPhase === "opening")
+      inputRef.current?.focus({ preventScroll: true });
+  }, [introPhase]);
+
   const handleKeyDown = async (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       e.preventDefault();
@@ -69,7 +78,7 @@ export default function TerminalInput() {
         const nextIndex = historyIndex + 1;
         if (nextIndex < cmdHistory.length) {
           setHistoryIndex(nextIndex);
-          // Commands format is: "user@ctfrbt:cwd$ command"
+          // Commands format is: "user@host:cwd$ command"
           // We need to extract just the command.
           const raw = cmdHistory[cmdHistory.length - 1 - nextIndex]
             .content as string;
@@ -97,7 +106,7 @@ export default function TerminalInput() {
   const isPassword = state.inputMode === "password";
   const userPrefix =
     state.promptPrefix ||
-    `${session?.user?.alias || "guest"}@ctfrbt:${state.cwd}$ `;
+    `${session?.user?.alias || "guest"}@${HOST_NAME}:${state.cwd}$ `;
 
   return (
     <div
@@ -127,6 +136,7 @@ export default function TerminalInput() {
         spellCheck="false"
         style={{
           flex: 1,
+          minWidth: 0, // or a phone gets a horizontal bar
           background: "transparent",
           border: "none",
           color: "var(--fg)",

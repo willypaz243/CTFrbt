@@ -1,0 +1,63 @@
+.home {
+  --c: var(--neon-amber);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  gap: 24px 64px;
+  min-height: 100%;
+  /* Darker than the rest, so the name does not mix with the logo behind. */
+  background: rgba(0, 0, 0, 0.72);
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.72);
+}
+/* Its place is kept until the drawing arrives. */
+.art {
+  display: grid;
+  place-items: center;
+  min-width: 322px;
+  min-height: 406px;
+}
+@media (max-width: 768px) {
+  .art {
+    min-width: 0;
+    min-height: 290px;
+  }
+}
+.text {
+  min-width: 0;
+}
+.text * {
+  animation: none;
+}
+.name {
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: clamp(6px, 1.92vw, 14px);
+  line-height: 1.2;
+}
+.about {
+  max-width: 56ch;
+  margin: 18px 0 22px;
+  color: #d6d6d6;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+.closed {
+  align-self: center;
+  color: #b4b4b4;
+}
+@media (max-width: 768px) {
+  .actions {
+    gap: 8px;
+  }
+  .actions a {
+    padding-inline: 14px;
+  }
+}

@@ -1,0 +1,111 @@
+/* Inside the window, so it does not cover its buttons. */
+.corner {
+  position: fixed;
+  top: 68px;
+  right: 32px;
+  z-index: 9999;
+  display: grid;
+  gap: 18px;
+  width: min(360px, calc(100vw - 40px));
+  font-family: var(--font-mono);
+  pointer-events: none;
+}
+.toast {
+  position: relative;
+  pointer-events: auto;
+}
+/* One hat is enough when several come together. */
+.toast:not(:first-child) > svg {
+  display: none;
+}
+
+.bar {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: 30px;
+  background: var(--lines) #e9e9e9;
+  color: #000;
+  font-size: 13px;
+  box-shadow: var(--fringe);
+}
+.bar b {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  background: var(--lines) var(--c);
+}
+.bar strong {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 10px;
+  overflow-wrap: anywhere;
+}
+.bar button {
+  width: 30px;
+  border: 1px solid #e9e9e9;
+  background: #000;
+  color: var(--c);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bar button:is(:hover, :focus-visible) {
+  background: var(--c);
+  color: #000;
+}
+.bar * {
+  text-shadow: none;
+  animation: none;
+}
+
+.body {
+  position: relative;
+  border: 1px solid var(--c);
+  border-top: 0;
+  background: var(--halo) #000;
+  box-shadow: var(--fringe);
+}
+.body p {
+  max-height: 40vh;
+  padding: 12px 14px 16px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  animation: none;
+}
+/* What is left before it closes, in blocks. */
+.time {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--c) 0 6px,
+    transparent 6px 8px
+  );
+  animation: run-out var(--time) steps(40) forwards;
+}
+.toast:is(:hover, :focus-within) .time,
+:global([data-away]) .time {
+  animation-play-state: paused;
+}
+@keyframes run-out {
+  to {
+    clip-path: inset(0 100% 0 0);
+  }
+  from {
+    clip-path: inset(0);
+  }
+}
+
+@media (max-width: 720px) {
+  .corner {
+    top: 48px;
+    right: 20px;
+  }
+}

@@ -67,6 +67,16 @@ Tests live in `tests/` (`unit/`, `integration/`, plus shared `helpers/` and
 `setup/`). The test database is disposable — the suite truncates every table
 between tests, so never point `DATABASE_URL` at real data.
 
+## Preparing an event
+
+1. Set the name of the event and its block letters in `src/lib/brand.ts`.
+2. For an individual competition run `pnpm event:mode individual` before the
+   event starts; without `individual` it only shows the current mode.
+3. Set the schedule and the flag prefix in **Admin → Game Configuration**.
+4. Import the challenges made by the generator, if any:
+   [docs/deployment.md](./docs/deployment.md#importing-generator-seats).
+5. Go through the [post-deploy checklist](./docs/deployment.md#post-deploy-checklist).
+
 ## Dynamic challenges
 
 Dynamic challenges ship a Docker image; each team gets a private container
@@ -86,6 +96,26 @@ checklist: [docs/deployment.md](./docs/deployment.md).
 The interface is in Spanish. The server keeps answering in English, and
 `src/lib/server-messages.ts` translates what people see: add each new message
 there. A test fails if a route used by participants has one missing.
+
+## Entry
+
+The first visit of each browser opens with a short drawing of the SCESI logo. A
+click or a key skips it. The `intro_seen` cookie, which lasts a year, remembers
+that it was shown. Anyone can watch it again from the settings window or with the
+`intro` command.
+
+It is drawn with symbols on a 2D canvas (`src/lib/logo`, `src/lib/intro`), with
+no 3D libraries. It does not play for people who ask their system for reduced
+motion, and if it cannot be drawn the platform opens as usual.
+
+## Seasonal themes
+
+`THEME=christmas` in the environment adds snow, a hat on the logo and its own
+entry. Without it, or with an unknown name, the platform keeps its usual look and
+does not download the decorations. Restart the app after changing it; there is no
+need to build again.
+
+Each theme lives in `src/themes/<name>` and is listed in `src/themes/index.ts`.
 
 ## Event pause
 
@@ -209,3 +239,7 @@ refreshes stay silent and retain the last known state if the connection fails.
 ## License
 
 See [LICENSE](./LICENSE).
+
+The drawings of challenges, teams and profiles come from
+[game-icons.net](https://game-icons.net/), under
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), through `react-icons`.

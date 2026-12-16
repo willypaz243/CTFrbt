@@ -1,58 +1,69 @@
 .screen {
-  display: grid;
-  place-items: center;
-  min-height: 55vh;
-  padding: 24px;
+  --c: var(--neon-amber);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 40px;
+  min-height: 100%;
+  /* Darker than the rest, so the logo does not mix with the tree. */
+  background: rgba(0, 0, 0, 0.72);
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.72);
+  font-family: var(--font-mono);
+}
+/* Connecting takes an instant: it only shows when it does not. */
+.screen[data-ready="false"] {
+  animation: appear 0.3s 0.7s both;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.art {
+  flex-shrink: 0;
 }
 .panel {
-  width: 100%;
-  max-width: 560px;
-  border: 1px solid var(--warning);
-  background: var(--bg);
-  padding: 24px;
-  font-family: var(--font-mono);
-  text-align: center;
-}
-.tree {
-  color: var(--neon-green, var(--fg));
-  font-family: inherit;
-  font-size: 14px;
-  line-height: 1.1;
-  margin: 16px auto;
-  width: fit-content;
-  text-align: left;
-}
-.tree::first-line {
-  color: var(--warning);
-}
-.countdown {
-  margin: 24px 0;
-}
-.digits {
-  color: var(--warning);
-  font-size: clamp(28px, 8vw, 64px);
-  font-weight: 700;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
+  flex: 0 1 440px;
+  min-width: 0;
 }
 .panel h1 {
-  color: var(--warning);
-  font-size: 22px;
-  margin: 12px 0 20px;
+  width: fit-content;
+  padding: 4px 12px;
+  background: var(--lines) var(--c);
+  box-shadow: var(--fringe);
+  color: #000;
+  font-size: 16px;
+  text-shadow: none;
+  animation: none;
+}
+.digits {
+  margin: 14px 0 10px;
+  color: var(--c);
+  font-size: clamp(44px, 12vw, 76px);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 .panel p {
-  font-size: 13px;
-  line-height: 1.7;
-  margin-bottom: 12px;
+  margin-top: 12px;
+  color: #b4b4b4;
+  font-size: 14px;
+  line-height: 1.6;
 }
-.label,
-.note {
-  color: var(--fg-muted);
+.panel strong {
+  color: var(--fg);
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  justify-content: center;
+  margin-top: 22px;
+}
+
+@media (max-width: 768px) {
+  .screen {
+    align-content: center;
+  }
 }

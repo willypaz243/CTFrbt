@@ -32,7 +32,9 @@ export default function GameTimer({
   }, [clockOffset]);
   if (paused)
     return (
-      <span style={{ color: "var(--warning)", fontSize: 12 }}>CTF paused</span>
+      <span style={{ color: "var(--warning)", fontSize: 12 }}>
+        Evento en pausa
+      </span>
     );
   if (!config?.startTime) return null;
 
@@ -60,7 +62,7 @@ export default function GameTimer({
     const timeStr = `${days > 0 ? `${days}d ` : ""}${String(hours).padStart(2, "0")}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`;
 
     if (variant === "titlebar") return null;
-    if (variant === "statusbar") return <span>CTF starts in: {timeStr}</span>;
+    if (variant === "statusbar") return <span>Empieza en: {timeStr}</span>;
 
     return (
       <div
@@ -74,7 +76,7 @@ export default function GameTimer({
           background: "rgba(255,255,255,0.02)",
         }}
       >
-        <span style={{ color: "var(--accent)" }}>CTF starts in:</span>{" "}
+        <span style={{ color: "var(--accent)" }}>Empieza en:</span>{" "}
         {days > 0 && `${days}d `} {String(hours).padStart(2, "0")}h{" "}
         {String(minutes).padStart(2, "0")}m {String(seconds).padStart(2, "0")}s
       </div>
@@ -84,7 +86,7 @@ export default function GameTimer({
   // After end (with endTime)
   if (endTime && now > endTime) {
     if (variant === "titlebar") return null;
-    if (variant === "statusbar") return <span>CTF ended</span>;
+    if (variant === "statusbar") return <span>El evento terminó</span>;
 
     return (
       <div
@@ -98,7 +100,7 @@ export default function GameTimer({
           background: "rgba(255,255,255,0.02)",
         }}
       >
-        <span>CTF ended</span>
+        <span>El evento terminó</span>
       </div>
     );
   }
@@ -127,7 +129,7 @@ export default function GameTimer({
               fontFamily: "var(--font-mono)",
             }}
           >
-            Scoreboard frozen
+            Clasificación congelada
           </span>
         );
       }
@@ -145,7 +147,7 @@ export default function GameTimer({
               fontFamily: "var(--font-mono)",
             }}
           >
-            Scoreboard closing in {minsLeft} min
+            La clasificación se congela en {minsLeft} min
           </span>
         );
       }
@@ -157,7 +159,7 @@ export default function GameTimer({
     if (variant === "statusbar") {
       return (
         <span style={{ fontFamily: "var(--font-mono)", fontSize: "11px" }}>
-          CTF Live - ends in: {timeStr}
+          En vivo · termina en: {timeStr}
         </span>
       );
     }
@@ -168,12 +170,12 @@ export default function GameTimer({
       !isFrozen &&
       now >= new Date(freezeAt.getTime() - 5 * 60 * 1000) ? (
         <span style={{ color: "var(--neon-amber)", marginLeft: "8px" }}>
-          ⚠ Scoreboard closing in{" "}
+          ⚠ La clasificación se congela en{" "}
           {Math.ceil((freezeAt.getTime() - now.getTime()) / 60000)} min
         </span>
       ) : freezeAt && isFrozen ? (
         <span style={{ color: "var(--neon-amber)", marginLeft: "8px" }}>
-          ⚠ Scoreboard FROZEN for participants
+          ⚠ Clasificación congelada para los participantes
         </span>
       ) : null;
 
@@ -189,7 +191,7 @@ export default function GameTimer({
           background: "rgba(255,255,255,0.02)",
         }}
       >
-        <span>CTF Live - ends in:</span> {days > 0 && `${days}d `}{" "}
+        <span>En vivo · termina en:</span> {days > 0 && `${days}d `}{" "}
         {String(hours).padStart(2, "0")}h {String(minutes).padStart(2, "0")}m{" "}
         {String(seconds).padStart(2, "0")}s{freezeInfo}
         {isAdminUser && freezeAt && (
@@ -200,8 +202,8 @@ export default function GameTimer({
               fontSize: "11px",
             }}
           >
-            | Freeze at: {freezeAt.toLocaleTimeString()} ({freezeMinutes} min
-            before end)
+            | Se congela a las {freezeAt.toLocaleTimeString()} ({freezeMinutes}{" "}
+            min antes del final)
           </span>
         )}
       </div>
@@ -210,7 +212,7 @@ export default function GameTimer({
 
   // Infinite mode (no endTime)
   if (variant === "titlebar") return null;
-  if (variant === "statusbar") return <span>CTF Live - infinite mode</span>;
+  if (variant === "statusbar") return <span>En vivo · sin hora de cierre</span>;
 
   return (
     <div
@@ -224,7 +226,7 @@ export default function GameTimer({
         background: "rgba(255,255,255,0.02)",
       }}
     >
-      <span>CTF Live - infinite mode</span>
+      <span>En vivo · sin hora de cierre</span>
     </div>
   );
 }

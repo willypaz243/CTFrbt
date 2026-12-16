@@ -20,16 +20,11 @@ import {
   parseCommand,
   promptEcho,
 } from "./parser";
+import { EVENT_ART, HOST_NAME, PLATFORM_NAME } from "@/lib/brand";
+import { foldOnCommand, forgetOrigin } from "./entrance";
 import { useSession } from "next-auth/react";
 
 const MAX_HISTORY = 30; // Cantidad de comandos a mantener (cada uno genera 2 bloques: eco + salida)
-
-const ASCII_ART = `  ██████╗████████╗███████╗██████╗ ██████╗ ████████╗
- ██╔════╝╚══██╔══╝██╔════╝██╔══██╗██╔══██╗╚══██╔══╝
- ██║        ██║   █████╗  ██████╔╝██████╔╝   ██║   
- ██║        ██║   ██╔══╝  ██╔══██╗██╔══██╗   ██║   
- ╚██████╗   ██║   ██║     ██║  ██║██████╔╝   ██║   
-  ╚═════╝   ╚═╝   ╚═╝     ╚═╝  ╚═╝╚═════╝    ╚═╝`;
 
 const initialState: TerminalState = {
   history: [
@@ -48,13 +43,13 @@ const initialState: TerminalState = {
           >
             <pre
               style={{
-                fontSize: "12px",
+                fontSize: "clamp(6px, 1.5vw, 12px)",
                 color: "var(--fg-dim)",
                 lineHeight: 1.5,
                 margin: 0,
               }}
             >
-              {ASCII_ART}
+              {EVENT_ART}
             </pre>
           </div>
           <div style={{ marginBottom: "20px", maxWidth: "600px" }}>
@@ -67,7 +62,7 @@ const initialState: TerminalState = {
                 color: "var(--fg)",
               }}
             >
-              Bienvenido a CTFrbt
+              Bienvenido a {PLATFORM_NAME}
             </h1>
             <p
               style={{
@@ -82,8 +77,6 @@ const initialState: TerminalState = {
             </p>
           </div>
           <div style={{ color: "var(--fg)", marginTop: "16px" }}>
-            CTFrbt STEVENOS v1.0.4 initialized.
-            <br />
             Escribe &apos;help&apos; para ver los comandos disponibles.
           </div>
         </div>
@@ -174,9 +167,11 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
         appendOutput("Solicitud cancelada.", "system");
       }
 
+      foldOnCommand();
+
       // Echo command back to terminal
       appendOutput(
-        `${session?.user?.alias || "guest"}@ctfrbt:${state.cwd}$ ${trimmed}`,
+        `${session?.user?.alias || "guest"}@${HOST_NAME}:${state.cwd}$ ${trimmed}`,
         "command",
       );
 
@@ -196,6 +191,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
 
   const submitInput = useCallback(
     async (input: string) => {
+      forgetOrigin();
       if (!hasActivePrompt()) return executeCommand(input);
       if (!input) return;
       // "system" blocks are not offered by the arrow-key history.

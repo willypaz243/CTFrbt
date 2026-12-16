@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, type CSSProperties } from "react";
 import { useTerminal } from "@/lib/terminal/TerminalContext";
 import toast from "react-hot-toast";
 import { ChallengeData } from "@/components/ChallengeView";
-import ExpiryCountdown from "@/components/ExpiryCountdown";
+import ChallengeCard from "./ChallengeCard";
+import styles from "./ChallengeCard.module.css";
+import { categoryColor, challengeArtPaths } from "@/lib/art/challenge-look";
 import { fetchCached } from "@/lib/terminal/cache";
 import { subscribeSolved } from "@/lib/terminal/solved";
+import { rememberOrigin } from "@/lib/terminal/entrance";
 import { quotePath } from "@/lib/terminal/paths";
 
 export function CategoryView({ category }: { category: string }) {
   const [challenges, setChallenges] = useState<ChallengeData[]>([]);
+  const [artPaths, setArtPaths] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const { executeCommand } = useTerminal();
 
@@ -20,6 +24,8 @@ export function CategoryView({ category }: { category: string }) {
         challengesByCategory?: Record<string, ChallengeData[]>;
       };
       const byCategory = data.challengesByCategory || {};
+      const { default: icons } = await import("@/lib/art/challenge-icons.json");
+      setArtPaths(challengeArtPaths(byCategory, icons));
       setChallenges(byCategory[category] || []);
     } catch {
       toast.error("No se pudieron cargar los retos");
@@ -56,12 +62,20 @@ export function CategoryView({ category }: { category: string }) {
   const solvedCount = challenges.filter((c) => c.isSolved).length;
 
   return (
-    <div style={{ marginBottom: "20px", marginTop: "10px", maxWidth: "800px" }}>
+    <div
+      style={
+        {
+          margin: "10px 0 20px",
+          maxWidth: "1400px",
+          "--c": categoryColor(category),
+        } as CSSProperties
+      }
+    >
       <div
         style={{
           display: "flex",
           alignItems: "center",
-          gap: "10px",
+          gap: "12px",
           marginBottom: "12px",
         }}
       >
@@ -75,95 +89,29 @@ export function CategoryView({ category }: { category: string }) {
         >
           {category}
         </h2>
-        <span
-          style={{
-            fontSize: "11px",
-            color: "var(--fg-dim)",
-          }}
-        >
-          {solvedCount}/{challenges.length} solved
+        <div className={styles.progress} aria-hidden="true">
+          {challenges.map((c, i) => (
+            <i key={c.id} data-on={i < solvedCount} />
+          ))}
+        </div>
+        <span style={{ fontSize: "12px", color: "var(--fg-dim)" }}>
+          {solvedCount} de {challenges.length} resueltos
         </span>
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-          gap: "10px",
-        }}
-      >
+      <div className={styles.grid}>
         {challenges.map((challenge) => (
-          <div
+          <ChallengeCard
             key={challenge.id}
-            className={`card ${challenge.isSolved ? "solved" : ""} ${challenge.isLocked ? "locked" : ""}`}
-            onClick={() => {
-              if (!challenge.isLocked) {
-                executeCommand(
-                  `cat ${quotePath(`~/challenges/${category}/${challenge.id}.txt`)}`,
-                );
-              }
+            challenge={challenge}
+            artPath={artPaths[challenge.id]}
+            onOpen={(card) => {
+              rememberOrigin(card);
+              executeCommand(
+                `cat ${quotePath(`~/challenges/${category}/${challenge.id}.txt`)}`,
+              );
             }}
-            style={{
-              cursor: challenge.isLocked ? "not-allowed" : "pointer",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "6px",
-              }}
-            >
-              <span
-                style={{
-                  fontSize: "14px",
-                  fontWeight: 600,
-                  color: challenge.isSolved ? "var(--success)" : "var(--fg)",
-                }}
-              >
-                {challenge.isLocked ? "🔒 " : ""}
-                {challenge.title}
-              </span>
-              <span
-                style={{
-                  fontSize: "12px",
-                  color: "var(--fg-dim)",
-                }}
-              >
-                {challenge.points}pts
-              </span>
-            </div>
-            <div
-              style={{
-                display: "flex",
-                gap: "10px",
-                fontSize: "11px",
-                color: "var(--fg-dim)",
-              }}
-            >
-              <span style={{ color: "var(--neon-amber)" }}>
-                {challenge.difficulty}
-              </span>
-              <span>
-                {challenge.solveCount} solve
-                {challenge.solveCount !== 1 ? "s" : ""}
-              </span>
-              {challenge.instance &&
-                (challenge.instance.state === "RUNNING" ||
-                  challenge.instance.state === "STARTING") &&
-                challenge.instance.expiresAt && (
-                  <span
-                    style={{
-                      marginLeft: "auto",
-                      fontFamily: "var(--font-mono)",
-                    }}
-                  >
-                    <ExpiryCountdown expiresAt={challenge.instance.expiresAt} />
-                  </span>
-                )}
-            </div>
-          </div>
+          />
         ))}
       </div>
     </div>
