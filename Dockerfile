@@ -25,7 +25,10 @@ COPY . .
 RUN pnpm build
 # scripts/plazas-import.ts runs outside the Next bundle and needs adm-zip
 # (no dependencies of its own): copy it out of pnpm's symlinks.
-RUN cp -rL node_modules/adm-zip /tmp/adm-zip
+# scripts/bootstrap-admin.ts needs bcryptjs + nodemailer for the same reason.
+RUN cp -rL node_modules/adm-zip /tmp/adm-zip \
+    && cp -rL node_modules/bcryptjs /tmp/bcryptjs \
+    && cp -rL node_modules/nodemailer /tmp/nodemailer
 
 # ---------------- runner ----------------
 FROM node:22-alpine AS runner
@@ -48,9 +51,11 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /tmp/adm-zip ./node_modules/adm-zip
+COPY --from=builder --chown=nextjs:nodejs /tmp/bcryptjs ./node_modules/bcryptjs
+COPY --from=builder --chown=nextjs:nodejs /tmp/nodemailer ./node_modules/nodemailer
 
-COPY --from=builder --chown=nextjs:nodejs /app/src/lib/prisma.ts /app/src/lib/orchestrator.ts /app/src/lib/instance-pause-controller.ts /app/src/lib/event-mode.ts /app/src/lib/event-mode-switch.ts /app/src/lib/participants.ts /app/src/lib/plaza-package.ts /app/src/lib/plazas.ts /app/src/lib/plazas-assign.ts ./src/lib/
-COPY --from=builder --chown=nextjs:nodejs /app/scripts/instance-pause-worker.ts /app/scripts/event-mode.ts /app/scripts/plazas-import.ts /app/scripts/plazas-assign.ts ./scripts/
+COPY --from=builder --chown=nextjs:nodejs /app/src/lib/prisma.ts /app/src/lib/orchestrator.ts /app/src/lib/instance-pause-controller.ts /app/src/lib/event-mode.ts /app/src/lib/event-mode-switch.ts /app/src/lib/participants.ts /app/src/lib/plaza-package.ts /app/src/lib/plazas.ts /app/src/lib/plazas-assign.ts /app/src/lib/credential-email.ts /app/src/lib/mailer.ts /app/src/lib/credentials-validation.ts ./src/lib/
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/instance-pause-worker.ts /app/scripts/event-mode.ts /app/scripts/plazas-import.ts /app/scripts/plazas-assign.ts /app/scripts/bootstrap-admin.ts ./scripts/
 
 # The volumes' mount points are owned by root (rootless podman does
 # not copy ownership up), so start as root just long enough to fix it, then

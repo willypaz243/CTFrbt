@@ -26,6 +26,7 @@
     "prisma:studio": "prisma studio",
     "db:setup": "prisma migrate dev && prisma db seed",
     "db:seed": "prisma db seed",
+    "db:bootstrap": "node --env-file=.env --import tsx scripts/bootstrap-admin.ts",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",

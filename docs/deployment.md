@@ -102,17 +102,33 @@ Everything the app needs (see `.env.example` and `.env.prod`):
 
 1. **Migrations** run automatically on container start
    (`prisma migrate deploy` in the app CMD) — nothing to do.
-2. **Event mode**: the platform starts in teams mode. For an individual
-   event switch it on the empty database, before anyone signs up, and type
-   `individual` when it asks:
+2. **First admin + event mode**: a blank database has no one to log in as.
+   For an **individual** event one command bootstraps everything — creates the
+   admin with a random temporary password, switches the event to individual
+   mode and emails the credentials to the address you pass (SMTP `MAIL_*`):
+
+   ```bash
+   podman compose -f docker-compose.prod.yml exec -u nextjs app tsx scripts/bootstrap-admin.ts organizer@example.com
+   ```
+
+   - It refuses, changing nothing, when the switch is blocked (event already
+     started, scores, multi-person teams) — the same rules as `event-mode.ts`.
+   - The credentials leave by email; if SMTP fails or is not configured the
+     password is printed once. Keep it until the admin changes it (`passwd`
+     in the console).
+   - `--resend` regenerates the password and closes the admin's sessions (for
+     when the email never arrived). `--alias` / `--name` override the defaults
+     (`admin` / `Administrator`). From a machine that has the source:
+     `DATABASE_URL=... pnpm db:bootstrap organizer@example.com`.
+   - For a **teams** event skip the bootstrap (it forces individual mode) and
+     use the seed below. `event-mode.ts` still switches modes later if needed:
 
    ```bash
    podman compose -f docker-compose.prod.yml exec -u nextjs app tsx scripts/event-mode.ts individual
    podman compose -f docker-compose.prod.yml exec -u nextjs app tsx scripts/event-mode.ts
    ```
 
-   The second one has to answer `Modo actual: individual`. It refuses if the
-   event already started, if there are scores or if a team has several people.
+   The second one has to answer `Modo actual: individual`.
 
 3. **Seed**, only for a teams event or a test server. **Never seed an
    individual event**: the sample accounts share a team, and the change of
