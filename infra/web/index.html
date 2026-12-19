@@ -1,0 +1,1010 @@
+<!doctype html>
+<!--
+  SCESI CTF 2026 — página de despedida.
+
+  HTML autocontenido (sin dependencias externas): CSS y JS van en línea.
+  Uso: subir este archivo al servidor remoto y servirlo con Caddy, por
+  ejemplo:
+
+      :80
+      root * /srv/ctf-web
+      file_server
+
+  Estética tomada de la app (CRT + terminal + tema christmas).
+  Las decoraciones navideñas (nieve, guirnalda, gorro) duran hasta el
+  6 de enero de 2027 (Día de Reyes); a partir del 7 la página pasa sola
+  a su versión sobria — mismo CRT y terminal, sin nieve ni luces.
+-->
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="La SCESI CTF 2026 ha terminado. Gracias a todos los participantes: nos vemos en la próxima."
+    />
+    <title>SCESI CTF — nos vemos en la próxima</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ctext x='8' y='12.5' font-size='12' text-anchor='middle' fill='%23fff' font-family='monospace'%3E%E2%9D%AF%3C/text%3E%3C/svg%3E"
+    />
+    <script>
+      document.documentElement.classList.add("js");
+    </script>
+    <style>
+      /* ============================================================
+   SCESI CTF — paleta y efectos del CRT (como la app)
+   ============================================================ */
+      :root {
+        --bg: #000000;
+        --fg: #ffffff;
+        --fg-muted: #888888;
+        --fg-dim: #555555;
+        --border: rgba(255, 255, 255, 0.2);
+        --accent: #4a90e2;
+        --success: #00ff00;
+        --neon-green: #00ff41;
+        --crt-glow: rgba(0, 100, 255, 0.08);
+        --crt-glow-secondary: rgba(150, 0, 255, 0.04);
+        --crt-vignette: rgba(0, 0, 0, 0.5);
+        --font-mono: "Roboto Mono", "Courier New", Courier, monospace;
+        --terminal-radius: 10px;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        height: 100%;
+      }
+
+      body {
+        font-family: var(--font-mono);
+        color: var(--fg);
+        background:
+          radial-gradient(
+            circle at center,
+            var(--crt-glow) 0%,
+            transparent 100%
+          ),
+          radial-gradient(
+            circle at center,
+            var(--crt-glow-secondary) 0%,
+            transparent 80%
+          ),
+          radial-gradient(
+            circle at 50% 50%,
+            transparent 0%,
+            var(--crt-vignette) 100%
+          ),
+          var(--bg);
+        min-height: 100vh;
+        overflow-x: hidden;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      ::selection {
+        background-color: white;
+        color: black;
+      }
+      ::-moz-selection {
+        background-color: white;
+        color: black;
+      }
+
+      /* ---- CRT: scanlines y flicker (fijos, como en la app) ---- */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: linear-gradient(
+          0deg,
+          transparent 0%,
+          transparent 49.9%,
+          rgba(255, 255, 255, 0.05) 50%,
+          transparent 50.1%,
+          transparent 100%
+        );
+        background-repeat: no-repeat;
+        animation: scan 15s linear 0s infinite;
+        pointer-events: none;
+        z-index: 10000;
+      }
+      body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: rgba(18, 16, 16, 0.1);
+        opacity: 0;
+        pointer-events: none;
+        z-index: 10000;
+        animation: flicker 0.15s infinite;
+      }
+      @keyframes scan {
+        0% {
+          background-position: 0 -100vh;
+        }
+        35%,
+        100% {
+          background-position: 0 100vh;
+        }
+      }
+      @keyframes flicker {
+        0% {
+          opacity: 0.27861;
+        }
+        5% {
+          opacity: 0.34769;
+        }
+        10% {
+          opacity: 0.23604;
+        }
+        15% {
+          opacity: 0.90626;
+        }
+        20% {
+          opacity: 0.18128;
+        }
+        25% {
+          opacity: 0.83891;
+        }
+        30% {
+          opacity: 0.65583;
+        }
+        35% {
+          opacity: 0.67807;
+        }
+        40% {
+          opacity: 0.26559;
+        }
+        45% {
+          opacity: 0.84693;
+        }
+        50% {
+          opacity: 0.96019;
+        }
+        55% {
+          opacity: 0.08594;
+        }
+        60% {
+          opacity: 0.20313;
+        }
+        65% {
+          opacity: 0.71988;
+        }
+        70% {
+          opacity: 0.53455;
+        }
+        75% {
+          opacity: 0.37288;
+        }
+        80% {
+          opacity: 0.71428;
+        }
+        85% {
+          opacity: 0.70419;
+        }
+        90% {
+          opacity: 0.7003;
+        }
+        95% {
+          opacity: 0.36108;
+        }
+        100% {
+          opacity: 0.24387;
+        }
+      }
+
+      /* ---- CRT: aberración cromática del fósforo ---- */
+      * {
+        text-shadow:
+          0.4px 0 1px rgba(0, 30, 255, 0.5),
+          -0.4px 0 1px rgba(255, 0, 80, 0.3),
+          0 0 3px;
+        animation: phosphor 1.6s infinite;
+      }
+      @keyframes phosphor {
+        0% {
+          text-shadow:
+            0.44px 0 1px rgba(0, 30, 255, 0.5),
+            -0.44px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        5% {
+          text-shadow:
+            2.79px 0 1px rgba(0, 30, 255, 0.5),
+            -2.79px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        10% {
+          text-shadow:
+            0.03px 0 1px rgba(0, 30, 255, 0.5),
+            -0.03px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        15% {
+          text-shadow:
+            0.4px 0 1px rgba(0, 30, 255, 0.5),
+            -0.4px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        20% {
+          text-shadow:
+            3.48px 0 1px rgba(0, 30, 255, 0.5),
+            -3.48px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        25% {
+          text-shadow:
+            1.61px 0 1px rgba(0, 30, 255, 0.5),
+            -1.61px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        30% {
+          text-shadow:
+            0.7px 0 1px rgba(0, 30, 255, 0.5),
+            -0.7px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        35% {
+          text-shadow:
+            3.9px 0 1px rgba(0, 30, 255, 0.5),
+            -3.9px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        40% {
+          text-shadow:
+            3.87px 0 1px rgba(0, 30, 255, 0.5),
+            -3.87px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        45% {
+          text-shadow:
+            2.23px 0 1px rgba(0, 30, 255, 0.5),
+            -2.23px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        50% {
+          text-shadow:
+            0.08px 0 1px rgba(0, 30, 255, 0.5),
+            -0.08px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        55% {
+          text-shadow:
+            2.38px 0 1px rgba(0, 30, 255, 0.5),
+            -2.38px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        60% {
+          text-shadow:
+            2.2px 0 1px rgba(0, 30, 255, 0.5),
+            -2.2px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        65% {
+          text-shadow:
+            2.86px 0 1px rgba(0, 30, 255, 0.5),
+            -2.86px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        70% {
+          text-shadow:
+            0.49px 0 1px rgba(0, 30, 255, 0.5),
+            -0.49px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        75% {
+          text-shadow:
+            1.89px 0 1px rgba(0, 30, 255, 0.5),
+            -1.89px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        80% {
+          text-shadow:
+            0.08px 0 1px rgba(0, 30, 255, 0.5),
+            -0.08px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        85% {
+          text-shadow:
+            0.1px 0 1px rgba(0, 30, 255, 0.5),
+            -0.1px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        90% {
+          text-shadow:
+            3.44px 0 1px rgba(0, 30, 255, 0.5),
+            -3.44px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        95% {
+          text-shadow:
+            2.18px 0 1px rgba(0, 30, 255, 0.5),
+            -2.18px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+        100% {
+          text-shadow:
+            2.62px 0 1px rgba(0, 30, 255, 0.5),
+            -2.62px 0 1px rgba(255, 0, 80, 0.3),
+            0 0 3px;
+        }
+      }
+
+      /* ---- Fondo: retícula de puntos ---- */
+      .dot-grid {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        --dot-gap: clamp(34px, 4vw, 54px);
+        background-image: radial-gradient(
+          rgba(255, 255, 255, 0.16) 1.5px,
+          transparent 2px
+        );
+        background-size: var(--dot-gap) var(--dot-gap);
+        background-position: center;
+        pointer-events: none;
+      }
+
+      /* ---- Nieve y guirnalda ---- */
+      #snow {
+        position: fixed;
+        inset: 0;
+        z-index: 5;
+        pointer-events: none;
+      }
+      .garland {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 90px;
+        z-index: 11;
+        pointer-events: none;
+      }
+      .bulb {
+        fill: currentColor;
+        filter: drop-shadow(0 0 5px currentColor);
+        animation: twinkle 6s steps(1) infinite;
+      }
+      .bulb.red {
+        color: #ee2b3c;
+      }
+      .bulb.gold {
+        color: #f2c94c;
+        animation-delay: -1.5s;
+      }
+      .bulb.green {
+        color: #35c46a;
+        animation-delay: -3s;
+      }
+      .bulb.white {
+        color: #ffffff;
+        animation-delay: -4.5s;
+      }
+      @keyframes twinkle {
+        0% {
+          opacity: 1;
+        }
+        75% {
+          opacity: 0.3;
+        }
+      }
+
+      /* ---- Ventana del terminal ---- */
+      .app-shell {
+        position: relative;
+        z-index: 10;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 80px 16px 40px;
+      }
+      .terminal-window {
+        display: flex;
+        flex-direction: column;
+        width: min(760px, 100%);
+        background: rgba(0, 0, 0, 0.6);
+        border: 1px solid var(--border);
+        overflow: hidden;
+        backdrop-filter: blur(3px);
+        animation: window-open 0.46s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      @keyframes window-open {
+        from {
+          clip-path: inset(50%);
+          filter: brightness(6);
+        }
+        40% {
+          clip-path: inset(49.8% 0);
+          filter: brightness(6);
+        }
+        to {
+          clip-path: inset(0);
+          filter: brightness(1);
+        }
+      }
+
+      /* ---- Barra de título ---- */
+      .title-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 38px;
+        padding: 0 10px;
+        border-bottom: 1px solid var(--border);
+        user-select: none;
+        flex-shrink: 0;
+      }
+      .title-icon {
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 24px;
+        flex-shrink: 0;
+        color: var(--fg-muted);
+      }
+      .title-text {
+        min-width: 0;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--fg-muted);
+        letter-spacing: 0.5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .title-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        flex: 1;
+        font-size: 11px;
+        color: var(--fg-dim);
+        letter-spacing: 1px;
+        white-space: nowrap;
+      }
+
+      /* ---- Contenido de la sesión ---- */
+      .content {
+        padding: 26px 30px 22px;
+        font-size: 14px;
+        line-height: 1.75;
+      }
+      .line {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .cmd {
+        color: var(--fg);
+      }
+      .cmd::before {
+        content: "$ ";
+        color: var(--neon-green);
+        font-weight: 700;
+      }
+      .out {
+        margin: 2px 0 14px;
+      }
+      .kv {
+        display: flex;
+        align-items: baseline;
+      }
+      .kv .k {
+        color: var(--fg-muted);
+        white-space: nowrap;
+      }
+      .kv .dots {
+        flex: 1 1 auto;
+        min-width: 16px;
+        margin: 0 8px;
+        border-bottom: 1px dotted var(--fg-dim);
+        transform: translateY(-4px);
+      }
+      .kv .v {
+        text-align: right;
+        overflow-wrap: anywhere;
+      }
+      .ok {
+        color: var(--success);
+      }
+
+      /* ---- El mensaje ---- */
+      .farewell {
+        margin-top: 22px;
+      }
+      .farewell h1 {
+        font-size: clamp(24px, 4.6vw, 42px);
+        font-weight: 700;
+        line-height: 1.3;
+        letter-spacing: 2px;
+      }
+      .hat-wrap {
+        position: relative;
+        display: inline-block;
+      }
+      .hat {
+        position: absolute;
+        width: 1.05em;
+        left: -0.26em;
+        top: -0.78em;
+        transform: rotate(-14deg);
+        filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+        pointer-events: none;
+      }
+      .farewell .sub {
+        margin-top: 14px;
+        color: var(--fg-muted);
+        font-size: 13px;
+      }
+      .js #farewell {
+        opacity: 0;
+      }
+      .js #farewell.reveal {
+        opacity: 1;
+        transition: opacity 0.6s ease;
+      }
+
+      /* ---- Cursor ---- */
+      .cursor {
+        display: inline-block;
+        width: 0.6em;
+        height: 1.05em;
+        background: var(--fg);
+        vertical-align: text-bottom;
+        animation: blink 1.1s steps(1) infinite;
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+
+      /* ---- Barra de estado ---- */
+      .status-bar {
+        display: flex;
+        align-items: center;
+        height: 28px;
+        padding: 0 14px;
+        border-top: 1px solid var(--border);
+        font-size: 11px;
+        color: var(--fg-dim);
+        user-select: none;
+        flex-shrink: 0;
+        gap: 12px;
+      }
+      .status-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: 1;
+      }
+      .status-item:nth-child(2) {
+        justify-content: center;
+      }
+      .status-item:last-child {
+        justify-content: flex-end;
+      }
+      .status-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--success);
+        box-shadow: 0 0 6px var(--success);
+      }
+
+      /* ---- Sin JS: todo visible. Con JS: se revela por la sesión ---- */
+      .js [data-out],
+      .js [data-type] {
+        visibility: hidden;
+      }
+
+      /* ---- Después de Reyes: la página se vuelve sobria ---- */
+      html[data-season="plain"] .garland,
+      html[data-season="plain"] .hat,
+      html[data-season="plain"] #snow {
+        display: none;
+      }
+
+      /* ---- Movimiento reducido: todo quieto ---- */
+      @media (prefers-reduced-motion: reduce) {
+        body::before,
+        body::after {
+          animation: none !important;
+        }
+        * {
+          text-shadow: none !important;
+          animation: none !important;
+        }
+      }
+
+      /* ---- Pantallas chicas ---- */
+      @media (max-width: 600px) {
+        .app-shell {
+          padding: 64px 8px 24px;
+        }
+        .content {
+          padding: 18px 16px 16px;
+          font-size: 13px;
+        }
+        .status-item:nth-child(2) {
+          display: none;
+        }
+        .title-actions {
+          letter-spacing: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="dot-grid" aria-hidden="true"></div>
+    <canvas id="snow" aria-hidden="true"></canvas>
+    <svg class="garland" id="garland" aria-hidden="true"></svg>
+
+    <main class="app-shell">
+      <section
+        class="terminal-window"
+        aria-label="SCESI CTF 2026 — evento finalizado"
+      >
+        <header class="title-bar">
+          <span class="title-icon" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 16 16">
+              <rect
+                x="1"
+                y="2.5"
+                width="14"
+                height="11"
+                rx="1.5"
+                fill="none"
+                stroke="currentColor"
+              />
+              <path
+                d="M4 6.5l2.6 2L4 10.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M8.5 10.5H12"
+                stroke="currentColor"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+          <span class="title-text">scesi-ctf@2026 — sesión final</span>
+          <span class="title-actions">19 · 12 · 2026</span>
+        </header>
+
+        <div class="content">
+          <div id="session">
+            <p class="line cmd" data-type>./evento --status</p>
+            <div class="line out" data-out>
+              <span class="kv"
+                ><span class="k">evento</span><span class="dots"></span
+                ><span class="v">SCESI CTF 2026</span></span
+              >
+              <span class="kv"
+                ><span class="k">fecha</span><span class="dots"></span
+                ><span class="v">19 · 12 · 2026</span></span
+              >
+              <span class="kv"
+                ><span class="k">estado</span><span class="dots"></span
+                ><span class="v"
+                  >finalizado <span class="ok">✔</span></span
+                ></span
+              >
+              <span class="kv"
+                ><span class="k">participantes</span><span class="dots"></span
+                ><span class="v">31 · presencial y virtual</span></span
+              >
+              <span class="kv"
+                ><span class="k">retos</span><span class="dots"></span
+                ><span class="v">13</span></span
+              >
+            </div>
+            <p class="line cmd" data-type>echo $DESPEDIDA</p>
+          </div>
+
+          <div class="farewell" id="farewell">
+            <h1>
+              <span class="hat-wrap"
+                >N<svg class="hat" viewBox="0 0 100 78" aria-hidden="true">
+                  <path
+                    d="M14 58 C22 26 48 8 80 10 C72 26 66 42 62 58 Z"
+                    fill="#d92b36"
+                  />
+                  <rect
+                    x="6"
+                    y="54"
+                    width="64"
+                    height="16"
+                    rx="8"
+                    fill="#f4f8ff"
+                  />
+                  <circle cx="84" cy="10" r="9" fill="#f4f8ff" /></svg></span
+              >OS VEMOS EN LA PRÓXIMA CTF
+            </h1>
+            <p class="sub">
+              Gracias a cada participante — presencial y virtual.
+            </p>
+          </div>
+
+          <p class="line cmd" style="margin-top: 18px">
+            <span class="cursor" aria-hidden="true"></span>
+          </p>
+        </div>
+
+        <footer class="status-bar">
+          <span class="status-item"
+            ><i class="status-dot" aria-hidden="true"></i> evento
+            terminado</span
+          >
+          <span class="status-item">10:00–17:00 BOT</span>
+          <span class="status-item">SCESI CTF 2026</span>
+        </footer>
+      </section>
+    </main>
+    <script>
+      (function () {
+        "use strict";
+        var d = document;
+
+        /* Las decoraciones duran hasta el 6 de enero de 2027 (Reyes);
+           a partir del 7 la página queda sobria. */
+        var plain = new Date() >= new Date(2027, 0, 7);
+        if (plain) d.documentElement.dataset.season = "plain";
+        var reduce = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
+
+        /* ---------- sesión: máquina de escribir ---------- */
+        var session = d.getElementById("session");
+        var farewell = d.getElementById("farewell");
+        if (session && farewell && !reduce) {
+          var cmds = Array.prototype.slice.call(
+            session.querySelectorAll("[data-type]"),
+          );
+          var wait = function (ms) {
+            return new Promise(function (r) {
+              setTimeout(r, ms);
+            });
+          };
+          var type = function (el) {
+            var full = el.textContent;
+            el.textContent = "";
+            el.style.visibility = "visible";
+            return new Promise(function (resolve) {
+              var i = 0;
+              (function step() {
+                if (i >= full.length) return resolve();
+                el.textContent += full.charAt(i++);
+                setTimeout(step, 14 + Math.random() * 26);
+              })();
+            });
+          };
+          (async function () {
+            for (var i = 0; i < cmds.length; i++) {
+              await type(cmds[i]);
+              await wait(280);
+              var next = cmds[i].nextElementSibling;
+              if (next && next.hasAttribute("data-out"))
+                next.style.visibility = "visible";
+            }
+            await wait(320);
+            farewell.classList.add("reveal");
+          })();
+        }
+
+        /* ---- guirnalda: se dibuja a ancho real (como el canvas de la app) ---- */
+        var garland = d.getElementById("garland");
+        var buildGarland = function () {
+          if (!garland || plain) return;
+          var W = Math.max(window.innerWidth, 320);
+          var H = 90;
+          garland.setAttribute("viewBox", "0 0 " + W + " " + H);
+          var swags = Math.max(2, Math.round(W / 620));
+          var seg = W / swags;
+          var path = "M0,10";
+          for (var s = 0; s < swags; s++) {
+            path +=
+              " Q" +
+              (seg * (s + 0.5)).toFixed(1) +
+              ",80 " +
+              (seg * (s + 1)).toFixed(1) +
+              ",10";
+          }
+          var html =
+            '<path d="' +
+            path +
+            '" fill="none" stroke="#274d33" stroke-width="2.5"/>';
+          var colors = ["red", "gold", "green", "white"];
+          var k = 0;
+          for (var sw = 0; sw < swags; sw++) {
+            for (var t = 0.09; t <= 0.905; t += 0.09) {
+              /* Bézier cuadrática: x = seg*(sw+t); y = 10 + 140*t*(1-t) */
+              var x = seg * (sw + t);
+              var y = 10 + 140 * t * (1 - t);
+              html +=
+                '<circle class="bulb ' +
+                colors[k++ % 4] +
+                '" cx="' +
+                x.toFixed(1) +
+                '" cy="' +
+                y.toFixed(1) +
+                '" r="4.5"/>';
+            }
+          }
+          garland.innerHTML = html;
+        };
+        buildGarland();
+
+        /* ---------- nieve ---------- */
+        var cv = d.getElementById("snow");
+        var ctx = cv && cv.getContext ? cv.getContext("2d") : null;
+        if (!ctx || plain || reduce) {
+          if (cv) cv.style.display = "none";
+        } else {
+          var COLORS = {
+            white: "#f4f8ff",
+            red: "#e0483e",
+            green: "#35b860",
+            gold: "#f0c04c",
+          };
+          var pickColor = function (share) {
+            if (Math.random() < share) return "white";
+            var r = Math.random();
+            return r < 0.36 ? "red" : r < 0.7 ? "green" : "gold";
+          };
+          var LAYERS = [
+            {
+              count: 90,
+              fontSize: 12,
+              speed: [0.035, 0.12],
+              alpha: [0.35, 0.95],
+              drift: 0.015,
+              sway: [0.004, 0.016],
+              whiteShare: 0.8,
+              glow: 0,
+              shapes: [".", "·", "'", "+", "*"],
+            },
+            {
+              count: 42,
+              fontSize: 10,
+              speed: [0.06, 0.22],
+              alpha: [0.65, 0.95],
+              drift: 0.015,
+              sway: [0.01, 0.035],
+              whiteShare: 0.66,
+              glow: 1,
+              shapes: ["\\|/\n-*-\n/|\\", "'.'\n.*.\n'.'", " | \n-+-\n | "],
+            },
+            {
+              count: 6,
+              fontSize: 9,
+              speed: [0.2, 0.48],
+              alpha: [0.5, 0.8],
+              drift: 0.04,
+              sway: [0.01, 0.035],
+              whiteShare: 0.66,
+              glow: 1,
+              shapes: [" \\ | / \n--\\|/--\n---*---\n--/|\\--\n / | \\ "],
+            },
+          ];
+          var sprites = {};
+          var sprite = function (shape, color, size, glow) {
+            var key = shape + "|" + color + "|" + size + "|" + glow;
+            if (sprites[key]) return sprites[key];
+            var lines = shape.split("\n");
+            var cols = 0;
+            lines.forEach(function (l) {
+              cols = Math.max(cols, l.length);
+            });
+            var margin = glow ? size : 2;
+            var w = cols * size * 0.61 + margin * 2;
+            var h = lines.length * size * 1.02 + margin * 2;
+            var c = d.createElement("canvas");
+            var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+            c.width = Math.ceil(w * dpr);
+            c.height = Math.ceil(h * dpr);
+            var x = c.getContext("2d");
+            x.scale(dpr, dpr);
+            x.font = size + "px 'Roboto Mono','Courier New',monospace";
+            x.textBaseline = "top";
+            x.fillStyle = COLORS[color];
+            if (glow) {
+              x.shadowColor = COLORS[color];
+              x.shadowBlur = size * 0.9;
+            }
+            lines.forEach(function (l, i) {
+              x.fillText(l, margin, margin + i * size * 1.02);
+            });
+            sprites[key] = { canvas: c, w: w, h: h };
+            return sprites[key];
+          };
+          var seed = function (f, layer, fromTop) {
+            f.layer = layer;
+            f.shape =
+              layer.shapes[Math.floor(Math.random() * layer.shapes.length)];
+            f.color = pickColor(layer.whiteShare);
+            f.size = layer.fontSize;
+            f.glow = layer.glow;
+            f.x = Math.random();
+            f.y = fromTop ? -0.06 - Math.random() * 0.12 : Math.random();
+            f.speed =
+              layer.speed[0] +
+              Math.random() * (layer.speed[1] - layer.speed[0]);
+            f.alpha =
+              layer.alpha[0] +
+              Math.random() * (layer.alpha[1] - layer.alpha[0]);
+            f.sway =
+              layer.sway[0] + Math.random() * (layer.sway[1] - layer.sway[0]);
+            f.swayRate = 0.5 + Math.random();
+            f.phase = Math.random() * Math.PI * 2;
+            f.drift =
+              (Math.random() < 0.5 ? -1 : 1) *
+              layer.drift *
+              (0.5 + Math.random());
+            return f;
+          };
+          var flakes = [];
+          LAYERS.forEach(function (layer) {
+            for (var i = 0; i < layer.count; i++)
+              flakes.push(seed({}, layer, false));
+          });
+          var W = 1,
+            H = 1,
+            last = 0,
+            elapsed = 0;
+          var resize = function () {
+            var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+            W = window.innerWidth;
+            H = window.innerHeight;
+            cv.width = Math.ceil(W * dpr);
+            cv.height = Math.ceil(H * dpr);
+            cv.style.width = W + "px";
+            cv.style.height = H + "px";
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          };
+          resize();
+          var frame = function (now) {
+            var dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
+            last = now;
+            elapsed += dt;
+            ctx.clearRect(0, 0, W, H);
+            for (var i = 0; i < flakes.length; i++) {
+              var f = flakes[i];
+              f.y += f.speed * dt;
+              f.x += f.drift * dt;
+              if (f.y > 1.06) seed(f, f.layer, true);
+              if (f.x > 1.05) f.x = -0.04;
+              else if (f.x < -0.05) f.x = 1.04;
+              var sp = sprite(f.shape, f.color, f.size, f.glow);
+              var rx =
+                (f.x + Math.sin(elapsed * f.swayRate + f.phase) * f.sway) * W;
+              ctx.globalAlpha = f.alpha;
+              ctx.drawImage(sp.canvas, rx - sp.w / 2, f.y * H, sp.w, sp.h);
+            }
+            requestAnimationFrame(frame);
+          };
+          requestAnimationFrame(frame);
+        }
+
+        /* ---- resize: la guirnalda, de nuevo a ancho real ---- */
+        var resizeTimer = 0;
+        window.addEventListener("resize", function () {
+          clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(buildGarland, 150);
+        });
+      })();
+    </script>
+  </body>
+</html>
