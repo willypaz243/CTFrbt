@@ -34,6 +34,8 @@ export async function GET() {
       : null;
   const isFrozen = freezeAt && now >= freezeAt && !isAdmin;
 
+  const individual = (await getEventMode()) === "INDIVIDUAL";
+
   // Use separate cache key for frozen state
   const cacheKey = isFrozen
     ? CACHE_KEYS.LEADERBOARD_FROZEN
@@ -43,7 +45,6 @@ export async function GET() {
     cacheKey,
     isFrozen ? 86_400_000 : LEADERBOARD_TTL_MS, // Frozen: 24h (effectively permanent until restart)
     async () => {
-      const individual = (await getEventMode()) === "INDIVIDUAL";
       const [teams, correctSubs, multiFlagChallenges, pointChanges] =
         await Promise.all([
           prisma.team.findMany({
@@ -51,6 +52,12 @@ export async function GET() {
             where: individual ? { members: { some: { isAdmin: false } } } : {},
             include: {
               _count: { select: { members: true } },
+              // Individual: the solo competitor's modality splits the board.
+              members: {
+                where: { isAdmin: false },
+                select: { participationMode: true },
+                take: 1,
+              },
             },
           }),
           prisma.submission.findMany({
@@ -135,6 +142,7 @@ export async function GET() {
         color: team.color,
         memberCount: team._count.members,
         solveCount: solveCountByTeam.get(team.id) ?? 0,
+        participationMode: team.members[0]?.participationMode ?? null,
       }));
       return { rankedTeams, changes };
     },
@@ -159,5 +167,6 @@ export async function GET() {
     isFrozen,
     history,
     until: until.getTime(),
+    individual,
   });
 }

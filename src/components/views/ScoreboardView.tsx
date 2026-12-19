@@ -24,6 +24,7 @@ import {
   type Competitor,
   type Scoreboard,
 } from "@/lib/terminal/scoreboard";
+import type { ParticipationMode } from "@/lib/participation-mode";
 import { useFolded } from "@/lib/terminal/useFolded";
 import { Hat, Lights } from "@/themes/christmas/Lights";
 import ScoreChart from "./ScoreChart";
@@ -33,6 +34,11 @@ import styles from "./ScoreboardView.module.css";
 const PLACE_SIZES = [132, 108, 92];
 const REFRESH_MS = 30_000;
 const CASCADE = 14; // rows that come in one by one; the rest, together
+
+const MODES: { value: ParticipationMode; label: string }[] = [
+  { value: "IN_PERSON", label: "Presenciales" },
+  { value: "VIRTUAL", label: "Virtuales" },
+];
 
 const solves = (count: number) => `${count} reto${count === 1 ? "" : "s"}`;
 const accent = (team: Competitor) =>
@@ -51,7 +57,27 @@ export function ScoreboardView({
   const [animated] = useState(() => !entrance.played && !prefersStill());
   const rootRef = useRef<HTMLElement>(null);
 
-  const { teams, currentUserTeam: mine, isFrozen } = board;
+  const {
+    teams: allTeams,
+    currentUserTeam: mine,
+    isFrozen,
+    individual,
+  } = board;
+  const [mode, setMode] = useState<ParticipationMode>(
+    () => mine?.participationMode ?? "IN_PERSON",
+  );
+
+  // Solo event: the board splits by modality and the places are redone
+  // inside it — equal scores keep the order they came in.
+  const teams = individual
+    ? allTeams
+        .filter((team) => team.participationMode === mode)
+        .sort((a, b) => b.score - a.score)
+        .map((team, index) => ({ ...team, rank: index + 1 }))
+    : allTeams;
+  const mineRow = mine
+    ? (teams.find((team) => team.id === mine.id) ?? null)
+    : null;
   const { podium, rest } = splitPodium(teams);
   const best = teams[0]?.score ?? 0;
   const [entranceColor] = useState(
@@ -127,8 +153,24 @@ export function ScoreboardView({
         aria-label="Clasificación"
       >
         <div className={styles.bar} data-part="bar">
-          {mine && <b>#{mine.rank}</b>}
+          {mineRow && <b>#{mineRow.rank}</b>}
           <h2>clasificación</h2>
+          {individual && (
+            <div className={styles.modes} role="tablist" aria-label="Modalidad">
+              {MODES.map((m) => (
+                <button
+                  key={m.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={m.value === mode}
+                  className={m.value === mode ? styles.modeActive : styles.mode}
+                  onClick={() => setMode(m.value)}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          )}
           <span>
             {teams.length} en juego{isFrozen && " · tabla congelada"}
           </span>
@@ -145,7 +187,11 @@ export function ScoreboardView({
         <Lights />
 
         <div className={styles.content}>
-          <ScoreChart board={board} focused={focused} onFocus={setFocused} />
+          <ScoreChart
+            board={{ ...board, teams, currentUserTeam: mineRow }}
+            focused={focused}
+            onFocus={setFocused}
+          />
           <div className={styles.side}>
             {podium.length > 0 && (
               <ol className={styles.podium}>

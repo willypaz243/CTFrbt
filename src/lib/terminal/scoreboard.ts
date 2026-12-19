@@ -1,4 +1,5 @@
 import type { ScoreChange } from "@/lib/art/race";
+import type { ParticipationMode } from "@/lib/participation-mode";
 import { fetchCached } from "./cache";
 
 export interface Competitor {
@@ -10,6 +11,8 @@ export interface Competitor {
   icon: string;
   color: string;
   solveCount: number;
+  /** The modality of the solo competitor; null when it cannot be told. */
+  participationMode: ParticipationMode | null;
 }
 
 export interface Scoreboard {
@@ -20,6 +23,8 @@ export interface Scoreboard {
   history: Record<string, ScoreChange[]>;
   /** Last moment of the table: now, the end or the freeze. */
   until: number;
+  /** Solo event: the board splits the competitors by modality. */
+  individual: boolean;
 }
 
 export const loadScoreboard = () =>
