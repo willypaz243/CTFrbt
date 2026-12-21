@@ -7,12 +7,22 @@ carga encima del esquema que crean las migraciones del propio repo.
 ## 1. Levantar la stack
 
 ```bash
-cp .env.example .env    # define POSTGRES_PASSWORD y NEXTAUTH_SECRET
+cp .env.example .env
+# valores aleatorios para los placeholders: la db NO arranca con
+# POSTGRES_PASSWORD vacío (salió con exited(1) y WARN de variable sin setear)
+sed -i "s/change-this-to-a-random-password/$(openssl rand -hex 16)/; s/change-this-to-a-random-secret/$(openssl rand -hex 32)/; s/change-this-to-another-random-secret/$(openssl rand -hex 32)/g" .env
 podman compose -f docker-compose.prod.yml up -d
+podman compose -f docker-compose.prod.yml ps   # ctfrbt-db debe llegar a "healthy"
 ```
 
-El contenedor `ctfrbt-db` aplica las migraciones al arrancar
-(`prisma migrate deploy`), así que el esquema existe antes de cargar nada.
+- El contenedor `ctfrbt-db` aplica las migraciones al arrancar
+  (`prisma migrate deploy`), así que el esquema existe antes de cargar nada.
+- Si al levantar viste `WARN ... "POSTGRES_PASSWORD" variable is not set` y
+  `ctfrbt-db exited (1)`: tu `.env` se creó con una versión vieja del repo que
+  no definía esa variable. Vuelve a copiar `.env.example` (no tiene cambios
+  propios), repite el `sed` de arriba y `up -d` de nuevo.
+- Los puertos **3000, 5432 y 8088** deben estar libres en la máquina; si
+  alguno está ocupado, ajusta `ports:` en el compose antes del `up -d`.
 
 ## 2. Cargar los datos del evento
 
