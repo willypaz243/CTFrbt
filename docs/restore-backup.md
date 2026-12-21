@@ -4,6 +4,17 @@ Este repo levanta la stack completa con `podman compose`; el backup del evento
 (`scesi-ctf-2026-evento.sql.gz`, **solo datos**: 26 tablas, sin esquema) se
 carga encima del esquema que crean las migraciones del propio repo.
 
+## 0. Obtener el repo
+
+```bash
+git clone -b dev https://github.com/willypaz243/CTFrbt.git
+cd CTFrbt
+```
+
+Los arreglos de esta guía viven en la rama `dev`. Si el repo es privado, pide
+acceso al propietario (o recibe un zip del árbol de trabajo — no incluye
+secretos ni datos del evento).
+
 ## 1. Levantar la stack
 
 ```bash
