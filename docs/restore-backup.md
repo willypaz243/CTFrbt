@@ -27,12 +27,27 @@ podman compose -f docker-compose.prod.yml ps   # ctfrbt-db debe llegar a "health
 ## 2. Cargar los datos del evento
 
 ```bash
-zcat scesi-ctf-2026-evento.sql.gz |
+{ echo 'SET session_replication_role = replica;';
+  echo 'TRUNCATE TABLE "ActivityLog","Announcement","Challenge","ChallengeFile","ChallengeFlag","ChallengeInstance","ContainerConfig","EventSettings","GameConfig","Hint","LoginAttempt","Plaza","PlazaFile","PlazaFlag","Score","SiteConfig","Submission","Team","TeamFlag","TeamHint","TeamJoinAttempt","TeamPointHistory","UnlockCondition","User","UserSession","_prisma_migrations" CASCADE;';
+  zcat scesi-ctf-2026-evento.sql.gz; } |
   podman exec -i ctfrbt-db psql -U ctfrbt -d ctfrbt -v ON_ERROR_STOP=1
 ```
 
-El volcado trae las filas en orden de dependencias (foreign keys incluidas),
-así que un solo `psql` lo aplica entero.
+Tres ajustes para que el volcado entre limpio sobre un esquema migrado:
+
+- Los bloques `COPY` van en orden alfabético y algunas filas referencian
+  tablas que vienen después (`ActivityLog` → `Team`); con
+  `session_replication_role = replica` las foreign keys quedan desactivadas
+  durante esa sesión y el snapshot carga en cualquier orden.
+- La migración `20261202000000_event_mode` siembra `EventSettings` con id=1 y
+  el volcado trae esa misma fila (la configuración real del evento); el
+  `TRUNCATE` inicial quita la fila sembrada —los índices únicos no se
+  desactivan con el modo replica— y la del snapshot entra en su lugar.
+- El `TRUNCATE` vuelve la carga **re-ejecutable**: si una carga anterior
+  quedó a medias (o la repites por error), no chocan las claves primarias.
+
+El ajuste de sesión muere con la conexión: al terminar, las constraints
+vuelven a exigirse.
 
 ## 3. Crear tu admin de revisión
 
